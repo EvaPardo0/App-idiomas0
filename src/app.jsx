@@ -15,6 +15,7 @@ export function App() {
 
   const go = (v) => {
     if (v === 'session') setRun({ blocks: buildSession(lang, st.settings.minutes), title: 'Sesión de hoy' });
+    else if (v === 'quick') setRun({ blocks: buildSession(lang, 5), title: 'Rato corto' });
     else if (v === 'diag') setRun({ blocks: buildDiagnostic(lang), diag: true, title: 'Diagnóstico' });
     else setView(v);
   };

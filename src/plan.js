@@ -34,44 +34,55 @@ export function pickTask(lang, task, n, levels) {
 }
 const examBlock = (lang, task, title, levels, n) => ({ kind: 'exam', title, items: pickTask(lang, task, n || SHORT[task], levels) });
 
+// Sesión diaria pensada para ratos del día a día: vocabulario, pronunciación, hablar y leer/escuchar en corto.
+// Las tareas largas de examen (redacción, entrevista, exposé) solo entran una vez por semana como bloque opcional.
 export function buildSession(lang, minutes = 20) {
   const st = getState();
   const c = content(lang);
   const t = tree(st.attempts, lang);
   const br = Object.fromEntries(t.branches.map((b) => [b.id, b]));
-  const k = minutes / 20;
+  const quick = minutes <= 7;
   const day = Math.floor(Date.now() / 86400000);
-  const ex = EXAMS[lang];
+  const weekday = new Date().getDay(); // 6 = sábado
 
-  // Vocabulario: lo que toca repasar y nuevo de los temas y niveles más flojos
-  const nV = Math.round(8 * k);
+  // Vocabulario
+  const nV = quick ? 6 : 10;
   const due = shuffle(c.vocab.filter((v) => isDue(v.id))).slice(0, nV);
   const lv = targetLevels(br.vocab);
   const fresh = shuffle(c.vocab.filter((v) => isNew(v.id) && lv.includes(v.lvl)));
-  const vocab = [...due, ...fresh].slice(0, nV);
+  const blocks = [{ kind: 'vocab', title: 'Vocabulario', items: [...due, ...fresh].slice(0, nV), pool: c.vocab }];
 
-  // Examen: la sección más floja recibe más práctica; rota tareas cada día
-  const secs = ex.sections.map((s) => ({ ...s, b: br[s.id] })).sort((a, b) => (a.b.score ?? 0) - (b.b.score ?? 0));
-  const weakest = secs[0];
-  const blocks = [{ kind: 'vocab', title: 'Vocabulario', items: vocab, pool: c.vocab }];
-  const receptive = ex.sections.filter((s) => s.id === 'read' || s.id === 'list');
-  for (const s of receptive) {
-    const tasks = s.tasks.map(([tk]) => tk);
-    const tk = tasks[(day + (s.id === weakest.id ? 1 : 0)) % tasks.length];
-    blocks.push(examBlock(lang, tk, `${s.name} · ${s.tasks.find(([x]) => x === tk)[1]}`, targetLevels(br[s.id])));
-  }
-  // Producción: un día escritura, otro día expresión oral (la más floja tiene prioridad)
-  const prodSec = weakest.id === 'write' || weakest.id === 'speak' ? ex.sections.find((s) => s.id === weakest.id) : ex.sections.find((s) => s.id === (day % 2 ? 'speak' : 'write'));
-  const pTasks = prodSec.tasks.map(([tk]) => tk);
-  if (lang === 'en' && prodSec.id === 'write') blocks.push(examBlock(lang, 'build', 'Writing · Build a Sentence', targetLevels(br.write)));
-  const ptk = pTasks.filter((x) => x !== 'build')[day % pTasks.filter((x) => x !== 'build').length];
-  blocks.push(examBlock(lang, ptk, `${prodSec.name} · ${prodSec.tasks.find(([x]) => x === ptk)[1]}`, targetLevels(br[prodSec.id])));
-
-  // Pronunciación: un par mínimo con tus fonemas débiles
+  // Pronunciación: par mínimo con tus fonemas débiles + frases (o shadowing)
   const weakPh = weakPhonemes(st.attempts, lang);
   const pairPool = PAIRS[lang].filter((p) => weakPh.includes(p.a) || weakPh.includes(p.b));
   blocks.push({ kind: 'pair', title: 'Pronunciación · pares mínimos', items: pick(pairPool.length ? pairPool : PAIRS[lang], 1) });
-  blocks.push({ kind: 'err', title: 'Tus errores', items: errorCards(lang, Math.round(3 * k)) });
+  if (quick) return blocks.filter((b) => b.items.length);
+  const pl = targetLevels(br.pron);
+  const sents = [...shuffle(c.pron.filter((p) => p.focus.some((f) => weakPh.includes(f)))), ...shuffle(c.pron.filter((p) => pl.includes(p.lvl)))].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 2);
+  blocks.push({ kind: day % 2 ? 'shadow' : 'pron', title: day % 2 ? 'Pronunciación · shadowing' : 'Pronunciación · lectura', items: sents });
+
+  // Leer o escuchar algo corto con formato de examen
+  if (lang === 'en') {
+    const tk = ['ctw', 'daily', 'choose', 'ann'][day % 4];
+    const sec = tk === 'ctw' || tk === 'daily' ? 'read' : 'list';
+    blocks.push(examBlock(lang, tk, (sec === 'read' ? 'Reading · ' : 'Listening · ') + { ctw: 'Complete the Words', daily: 'Read in Daily Life', choose: 'Choose a Response', ann: 'Announcement' }[tk], targetLevels(br[sec])));
+  } else {
+    blocks.push(examBlock(lang, 'co_court', 'Compréhension de l’oral · document court', targetLevels(br.list), 1));
+  }
+
+  // Hablar un poco: repetir frases o 60–90 s de habla libre
+  const fl = targetLevels(br.speak);
+  if (lang === 'en' && day % 2 === 0) blocks.push(examBlock(lang, 'repeat', 'Speaking · Listen and Repeat', fl));
+  else blocks.push({ kind: 'flu', title: 'Hablar · 60–90 s', items: pick(c.fluency.filter((f) => fl.includes(f.lvl)).length ? c.fluency.filter((f) => fl.includes(f.lvl)) : c.fluency, 1) });
+
+  blocks.push({ kind: 'err', title: 'Tus errores', items: errorCards(lang, 3) });
+
+  // Una vez por semana (sábado), una tarea larga de examen opcional: la sección de producción más floja
+  if (weekday === 6) {
+    const prod = ['write', 'speak'].sort((a, b) => (br[a].score ?? 0) - (br[b].score ?? 0))[0];
+    const tk = lang === 'en' ? (prod === 'write' ? (day % 2 ? 'email' : 'discuss') : 'interview') : prod === 'write' ? (day % 2 ? 'synth' : 'essai') : 'expose';
+    blocks.push({ ...examBlock(lang, tk, 'Opcional · tarea larga de examen', targetLevels(br[prod])), optional: true });
+  }
   return blocks.filter((b) => b.items.length);
 }
 

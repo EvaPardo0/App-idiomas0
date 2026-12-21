@@ -92,7 +92,10 @@ export function LangHeader({ lang, go }) {
         {!st.diag[lang] ? (
           <button class="btn primary wide" onClick={() => go('diag')}>Hacer el diagnóstico inicial (~25 min)</button>
         ) : (
-          <button class="btn primary wide" onClick={() => go('session')}>Sesión de hoy · {st.settings.minutes} min{todayN ? ` · llevas ${todayN}` : ''}</button>
+          <div class="sess-row">
+            <button class="btn primary" onClick={() => go('session')}>Sesión de hoy · {st.settings.minutes} min</button>
+            <button class="btn" onClick={() => go('quick')}>Rato corto · 5 min</button>
+          </div>
         )}
       </Card>
     </div>

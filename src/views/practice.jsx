@@ -106,13 +106,13 @@ export function Practice({ lang, start, go }) {
           {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
         </div>
       </div>
+      <h3 class="psec-h">Día a día</h3>
+      {t.branches.filter((b) => !b.exam).map((b) => (
+        <Branch b={b} actions={ACTIONS[b.id]} />
+      ))}
       <h3 class="psec-h">Secciones del {ex.name}</h3>
       {t.branches.filter((b) => b.exam).map((b) => (
         <Branch b={b} actions={ACTIONS[b.id]} extra={hasAI() ? <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
-      ))}
-      <h3 class="psec-h">Entrenamiento</h3>
-      {t.branches.filter((b) => !b.exam).map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} />
       ))}
       <h3 class="psec-h">Repasar y examen</h3>
       <div class="tiles">

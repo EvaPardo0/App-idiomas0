@@ -190,3 +190,8 @@ a.btn { text-decoration: none; } .btn.disabled { opacity: .45; pointer-events: n
 .clock { margin-left: 4px; font-variant-numeric: tabular-nums; } .clock.low { color: var(--r); }
 .vrow.click { cursor: pointer; }
 .card.mock { border-color: var(--acc2); }
+.cmp { margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.cmp-row { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border-left: 4px solid; font-weight: 600; }
+.cmp-row.ok { border-color: var(--g); background: color-mix(in srgb, var(--g) 10%, var(--card)); }
+.cmp-row.bad { border-color: var(--r); background: color-mix(in srgb, var(--r) 10%, var(--card)); }
+.cmp-l { font-size: 11px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .04em; }

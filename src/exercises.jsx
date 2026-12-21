@@ -190,7 +190,7 @@ export function GramItem({ lang, item, diag, onNext }) {
       const fill = (x) => (q.includes('___') ? q.replace('___', x) : x);
       logError({ lang, branch: 'gram', sub: item.point, text: item.type === 'fix' ? item.q : fill(given || '…'), fix: item.type === 'fix' ? right : fill(right), why: item.exp });
     }
-    setRes({ score, why });
+    setRes({ score, why, given });
     sfx(score >= 95 ? 'great' : score >= 80 ? 'good' : 'bad');
   };
   const check = async () => {
@@ -238,7 +238,18 @@ export function GramItem({ lang, item, diag, onNext }) {
             <span class="res-n" style={{ color: scoreColor(res.score) }}>{res.score}%</span>
             <span class="res-why">{res.score >= 80 ? 'Correcto' : 'Incorrecto'}</span>
           </div>
-          <div class="sol">{item.type === 'mc' ? item.opts[item.a] : [].concat(item.a).join('  ·  ')}</div>
+          <div class="cmp">
+            <div class={'cmp-row ' + (res.score >= 80 ? 'ok' : 'bad')}>
+              <span class="cmp-l">Tu respuesta</span>
+              <span>{res.given && res.given !== '(sin respuesta)' ? res.given : '— (sin respuesta)'}</span>
+            </div>
+            {res.score < 100 && (
+              <div class="cmp-row ok">
+                <span class="cmp-l">{[].concat(item.a).length > 1 && item.type !== 'mc' ? 'Respuestas válidas' : 'Correcta'}</span>
+                <span>{item.type === 'mc' ? item.opts[item.a] : [].concat(item.a).join('  ·  ')}</span>
+              </div>
+            )}
+          </div>
           {res.why && <div class="hint">{res.why}</div>}
           <div class="exp">{item.exp}</div>
           {res.score < 80 && <Theory lang={lang} point={item.point} compact />}

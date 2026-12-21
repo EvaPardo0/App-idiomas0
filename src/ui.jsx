@@ -152,7 +152,7 @@ export function Up({ d, small }) {
 // Gráfico de progreso diario con escala de niveles
 export function ProgressChart({ series, h = 150 }) {
   const pts = series.filter((p) => p.v != null);
-  if (pts.length < 2) return <div class="hint">Aún no hay suficientes días para ver la evolución. Vuelve mañana.</div>;
+  if (pts.length < 2) return null;
   const w = 320, padL = 26, padB = 18, padT = 6;
   const vals = pts.map((p) => p.v);
   const lo = Math.max(0, Math.floor((Math.min(...vals) - 6) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals) + 4) / 5) * 5);

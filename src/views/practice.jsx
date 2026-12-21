@@ -223,7 +223,6 @@ function WeakGrammar({ lang, st, start }) {
   return (
     <Card>
       <h3>Gramática por categorías</h3>
-      <div class="hint">Ordenadas de peor a mejor nota. Abre la teoría antes de practicar.</div>
       <Err msg={err} />
       {scored.map(({ p, s, n }) => (
         <div class="gram-row">
@@ -350,7 +349,6 @@ function PhonemeLab({ lang, st, start }) {
   return (
     <Card>
       <h3>Laboratorio de fonemas</h3>
-      <div class="hint">Ordenados de peor a mejor según tus grabaciones. Toca uno para ver cómo se articula y practicarlo.</div>
       <div class="ph-grid">
         {list.map((p) => (
           <button class="ph-cell" onClick={() => setSel(p.ph)} style={{ borderColor: p.s ? scoreColorOf(p.s.score) : 'var(--line)' }}>

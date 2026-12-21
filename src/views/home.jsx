@@ -80,9 +80,9 @@ function BranchProgress({ b, actions, attempts }) {
   }).filter((r) => r.raw.length);
   return (
     <div class="bprog">
-      <div class="trend">Nota al final de cada día (30 días){first && last && last.v != null && first !== last ? <> · desde el {first.label}: <Up d={deltaOf(last.v, first.v)} /></> : null}</div>
+      <div class="trend">Evolución{first && last && last.v != null && first !== last ? <> · desde el {first.label}: <Up d={deltaOf(last.v, first.v)} /></> : null}</div>
       <ProgressChart series={series} />
-      {rows.length > 0 && <div class="trend">Tus últimos intentos en cada ejercicio</div>}
+      {rows.length > 0 && <div class="trend">Últimos intentos</div>}
       {rows.map((r) => (
         <div class="prog-row">
           <span>{r.t}</span>
@@ -110,7 +110,7 @@ export function LangHeader({ lang, go }) {
           <div class="lh-score" style={{ color: scoreColor(t.global) }} onClick={() => setChart(!chart)}>{fmt(t.global)}<Up d={deltaOf(t.global, prev && prev.global)} /></div>
           <div class="lh-mid">
             <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}<span class="lh-sub">mi nivel</span></div>
-            <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}{t.global != null && !chart ? ' · toca la nota para ver tu evolución' : ''}</div>
+            <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}</div>
           </div>
         </div>
         {chart && <LangProgress lang={lang} />}
@@ -134,9 +134,10 @@ export function LangProgress({ lang }) {
   const g = useMemo(() => dailySeries(st.attempts, lang, (t) => t.global), [st.attempts.length, lang]);
   const e = useMemo(() => dailySeries(st.attempts, lang, (t) => t.exam), [st.attempts.length, lang]);
   const f = g.find((p) => p.v != null), l = g[g.length - 1];
+  if (g.filter((p) => p.v != null).length < 2) return null;
   return (
     <div class="bprog">
-      <div class="trend">Mi nivel · nota al final de cada día{f && l && l.v != null && f !== l ? <> · desde el {f.label}: <Up d={deltaOf(l.v, f.v)} /></> : null}</div>
+      <div class="trend">Evolución{f && l && l.v != null && f !== l ? <> · desde el {f.label}: <Up d={deltaOf(l.v, f.v)} /></> : null}</div>
       <ProgressChart series={g} />
       {e.some((p) => p.v != null) && <><div class="trend">Nota de examen</div><ProgressChart series={e} h={110} /></>}
     </div>
@@ -153,7 +154,7 @@ export function Immersion({ g }) {
   return (
     <Card>
       <h3>Inmersión</h3>
-      <div class="hint">Apunta lo que escuchas, lees o hablas fuera de la app. Suma 1 XP por minuto (máx. 90 al día). Esta semana: <b>{g.immWeek} min</b>.</div>
+      <div class="hint">Esta semana: <b>{g.immWeek} min</b></div>
       <div class="chips" style={{ marginTop: '8px' }}>{['en', 'fr'].map((l) => <button class={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}</div>
       <div class="chips">{IMM_TYPES.map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
       <div class="row" style={{ marginTop: '0' }}>{[10, 20, 30, 45, 60].map((m) => <button class="btn sm" onClick={() => add(m)}>+{m} min</button>)}</div>
@@ -186,7 +187,6 @@ export function ExamPill({ lang, t, open: o = false, prev }) {
             </div>
           ))}
           {e.warn && <div class="hint" style={{ color: 'var(--r)' }}>{e.warn}</div>}
-          <div class="hint">Solo cuentan las secciones del examen, con su formato real. Tu nivel de arriba incluye además vocabulario, pronunciación y gramática.</div>
         </div>
       )}
     </div>

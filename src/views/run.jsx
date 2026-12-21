@@ -82,7 +82,7 @@ export function Run({ lang, blocks, diag, title, onExit, minutes }) {
           <span class="g-n" style={{ color: scoreColor(after.global) }}>{fmt(after.global)}%</span>
           <Delta before={before.global} after={after.global} />
           <Level name={after.level} />
-          {!after.complete && <span class="hint">provisional</span>}
+
         </div>
         {after.branches.map((b) => {
           const pb = before.branches.find((x) => x.id === b.id);

@@ -8,8 +8,6 @@ export const BRANCHES = [
   { id: 'write', name: 'Expresión escrita' },
 ];
 export const LEVELS = ['B1', 'B2', 'C1', 'C2'];
-export const PASS = 80; // nota mínima mantenida para dar un nivel por conseguido
-export const MIN_N = 3; // intentos mínimos en un nivel para poder darlo por conseguido
 
 const ALPHA = 0.3;
 export function ewma(list) {
@@ -28,6 +26,45 @@ export function phonemeGroup(ph) {
   return VOWELS.has(ch) ? 'Vocales' : 'Consonantes';
 }
 
+// ---------------------------------------------------------------------------
+// La nota ES el nivel. Escala común a todos los idiomas:
+//   < 50 A2 · 50–64 B1 · 65–79 B2 · 80–92 C1 · 93–100 C2
+// Vocabulario, gramática, comprensión y escritura: estimación adaptativa (tipo Elo).
+//   Cada ejercicio tiene dificultad según su nivel; acertar uno difícil sube mucho,
+//   fallar uno fácil baja mucho. Así aprobar ejercicios B1 nunca da un C2.
+// Pronunciación y fluidez: la calidad medida del audio (0-100) ya es absoluta.
+// ---------------------------------------------------------------------------
+export const BANDS = [['A2', 0], ['B1', 50], ['B2', 65], ['C1', 80], ['C2', 93]];
+// Dificultad calibrada para que acertar ~80% de los ejercicios de un nivel te sitúe en el centro de esa banda
+const DIFF = { B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
+const ELO = new Set(['vocab', 'gram', 'list', 'write']);
+
+export function bandOf(score) {
+  if (score == null) return { name: '—', num: 0, next: null };
+  let i = 0;
+  for (let k = 0; k < BANDS.length; k++) if (score >= BANDS[k][1]) i = k;
+  const next = BANDS[i + 1] ? { name: BANDS[i + 1][0], at: BANDS[i + 1][1], gap: BANDS[i + 1][1] - score } : null;
+  return { name: BANDS[i][0], num: i, next };
+}
+
+// Estimación de habilidad a partir de intentos con nivel
+export function ability(list) {
+  const rated = list.filter((a) => DIFF[a.level]);
+  if (!rated.length) return ewma(list);
+  let th = 68, n = 0;
+  for (const a of rated) {
+    const w = a.kind === 'diag' ? 1.6 : 1; // el diagnóstico pesa más al principio
+    const o = Math.min(a.score, 95) / 100;
+    const p = 1 / (1 + Math.exp(-(th - DIFF[a.level]) / 4));
+    const K = Math.max(2.5, 16 / Math.sqrt(n + 1)) * w;
+    th = Math.max(20, Math.min(100, th + K * (o - p)));
+    n++;
+  }
+  return th;
+}
+
+const scoreOf = (branch, list) => (ELO.has(branch) ? ability(list) : ewma(list));
+
 // Árbol completo de un idioma.
 export function tree(attempts, lang, until = Infinity) {
   const mine = attempts.filter((a) => a.lang === lang && a.ts <= until).sort(byTs);
@@ -35,34 +72,23 @@ export function tree(attempts, lang, until = Infinity) {
     const all = mine.filter((a) => a.branch === b.id);
     const head = all.filter((a) => !a.detail);
     const det = all.filter((a) => a.detail);
-    // Subramas de los intentos principales (temas, puntos gramaticales, tipos de ejercicio)
     const subMap = {};
     for (const a of head) (subMap[a.sub] = subMap[a.sub] || []).push(a);
-    const subs = Object.entries(subMap).map(([name, l]) => ({ name, score: ewma(l), n: l.length, last: l[l.length - 1].score }));
-    let score = null;
-    if (subs.length) {
-      let w = 0, t = 0;
-      for (const s of subs) {
-        const wi = Math.min(s.n, 10);
-        w += wi;
-        t += wi * s.score;
-      }
-      score = t / w;
-    }
-    // Detalle (fonemas, dimensiones de fluidez…), agrupado
+    const subs = Object.entries(subMap).map(([name, l]) => ({ name, score: scoreOf(b.id, l), n: l.length, last: l[l.length - 1].score }));
+    const score = head.length ? scoreOf(b.id, head) : null;
     const detMap = {};
     for (const a of det) (detMap[a.sub] = detMap[a.sub] || []).push(a);
     const details = Object.entries(detMap).map(([name, l]) => ({ name, score: ewma(l), n: l.length, last: l[l.length - 1].score, group: a2group(b.id, name) }));
-    const level = branchLevel(head);
+    // acierto medio por nivel de ejercicio (informativo)
+    const per = LEVELS.map((L) => { const l = head.filter((a) => a.level === L); return { L, raw: l.length, score: l.length ? l.reduce((t, a) => t + a.score, 0) / l.length : null }; });
+    const level = { ...bandOf(score), per };
     return { ...b, score, n: head.length, subs: subs.sort((x, y) => x.score - y.score), details: details.sort((x, y) => x.score - y.score), level };
   });
+  // La nota global es la media de las ramas que ya tienen datos (no penaliza lo no evaluado)
   const withData = branches.filter((b) => b.score != null);
   const global = withData.length ? withData.reduce((t, b) => t + b.score, 0) / withData.length : null;
-  const nums = branches.map((b) => b.level.num);
-  const complete = withData.length === BRANCHES.length;
-  const avg = nums.reduce((t, x) => t + x, 0) / nums.length;
-  const gNum = Math.floor(avg + 1e-9);
-  return { branches, global, complete, level: numToLevel(gNum), levelFrac: avg, n: mine.filter((a) => !a.detail).length };
+  const g = bandOf(global);
+  return { branches, global, complete: withData.length === BRANCHES.length, evaluated: withData.length, level: g.name, levelNum: g.num, next: g.next, n: mine.filter((a) => !a.detail).length };
 }
 
 function a2group(branch, name) {
@@ -72,32 +98,14 @@ function a2group(branch, name) {
 }
 
 export function numToLevel(n) {
-  return n <= 0 ? '< B1' : LEVELS[Math.min(n, 4) - 1];
-}
-
-// Nivel de una rama: el más alto en el que mantienes ≥80 con al menos 3 intentos de ese nivel.
-export function branchLevel(head) {
-  const per = LEVELS.map((L) => {
-    const l = head.filter((a) => a.level === L).slice(-20);
-    // Un intento del diagnóstico pesa como 3 para poder estimar el nivel desde el primer día
-    const n = l.reduce((t, a) => t + (a.kind === 'diag' ? 3 : 1), 0);
-    return { L, n, raw: l.length, score: ewma(l) };
-  });
-  let num = 0;
-  per.forEach((p, i) => {
-    if (p.n >= MIN_N && p.score >= PASS) num = i + 1;
-  });
-  // Siguiente nivel a conseguir: el primero por encima del actual que ya tenga intentos (o el inmediato)
-  const above = per.slice(num);
-  const next = above.find((p) => p.raw > 0) || above[0] || null;
-  return { num, name: numToLevel(num), per, next };
+  return BANDS[Math.max(0, Math.min(n, 4))][0];
 }
 
 export const fmt = (x) => (x == null ? '—' : Math.round(x));
 
 export function scoreColor(x) {
   if (x == null) return 'var(--mute)';
-  if (x >= 90) return 'var(--g)';
+  if (x >= 93) return 'var(--g)';
   if (x >= 80) return 'var(--g2)';
   if (x >= 65) return 'var(--y)';
   return 'var(--r)';

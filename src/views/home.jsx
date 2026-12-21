@@ -1,7 +1,7 @@
 // Inicio: árbol de notas del idioma, nivel CEFR y evolución.
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, getState, update, uid } from '../store.js';
-import { tree, fmt, scoreColor, PASS, MIN_N } from '../scoring.js';
+import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { Big, Bar, Card, Level, Spark, Ring } from '../ui.jsx';
 import { stats, milestoneState } from '../game.js';
 import { today, LANG_NAME } from '../util.js';
@@ -33,15 +33,14 @@ function Branch({ b }) {
         <span class="branch-n" style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</span>
       </div>
       <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
-      {nx && (
-        <div class="next">
-          Hacia {nx.L}: {nx.score == null ? 'sin intentos aún' : `${fmt(nx.score)}/${PASS}`} · {Math.min(nx.n, MIN_N)}/{MIN_N} intentos
-        </div>
-      )}
+      <div class="next">
+        {b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} puntos para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios
+      </div>
       {open && (
         <div class="branch-body">
-          {b.level.per.map((p) => (
-            <Bar small label={'Nivel ' + p.L} value={p.score} right={p.score == null ? '—' : `${fmt(p.score)} (${p.raw})`} />
+          {b.level.per.some((p) => p.raw) && <h5>Acierto según dificultad del ejercicio</h5>}
+          {b.level.per.filter((p) => p.raw).map((p) => (
+            <Bar small label={'Ejercicios ' + p.L} value={p.score} right={`${fmt(p.score)} (${p.raw})`} />
           ))}
           {b.subs.length > 0 && <h5>{b.id === 'vocab' ? 'Temas' : b.id === 'gram' ? 'Puntos gramaticales' : 'Ejercicios'}</h5>}
           {b.subs.map((s) => <Bar small label={s.name} value={s.score} right={`${fmt(s.score)} · últ. ${fmt(s.last)}`} />)}
@@ -92,11 +91,11 @@ export function Home({ lang, go }) {
       )}
       <Card>
         <div class="home-top">
-          <Big value={t.global} label={LANG_NAME[lang]} sub={t.complete ? null : 'Nota provisional: faltan ramas por evaluar'} />
+          <Big value={t.global} label={LANG_NAME[lang]} sub={t.global == null ? null : t.next ? `${Math.ceil(t.next.gap)} puntos para ${t.next.name}` : 'Nivel máximo'} />
           <div class="home-lvl">
-            <div class="hint">Nivel estimado</div>
-            <div class="cefr">{t.level}</div>
-            <div class="hint">{t.n} ejercicios</div>
+            <div class="hint">Nivel</div>
+            <div class="cefr">{t.global == null ? '—' : t.level}</div>
+            <div class="hint">{t.evaluated}/{t.branches.length} habilidades</div>
           </div>
         </div>
         <Spark values={hist} />
@@ -112,7 +111,8 @@ export function Home({ lang, go }) {
       <Card>
         <h3>Ramas</h3>
         {t.branches.map((b) => <Branch b={b} />)}
-        <div class="hint">Un nivel se da por conseguido cuando mantienes ≥{PASS} en ejercicios de ese nivel (mínimo {MIN_N} intentos). Las notas pesan más lo reciente.</div>
+        <div class="scale">{BANDS.map(([n, v], i) => <span><b>{n}</b> {i === 0 ? '<50' : v + (BANDS[i + 1] ? '–' + (BANDS[i + 1][1] - 1) : '+')}</span>)}</div>
+        <div class="hint">La nota de cada habilidad es directamente tu nivel. En vocabulario, gramática, comprensión y escritura se calcula según la dificultad de cada ejercicio: acertar uno C2 sube mucho y fallar uno B1 baja mucho. La nota del idioma es la media de las habilidades que ya has practicado.</div>
       </Card>
       <Immersion lang={lang} g={g} />
       <Card>

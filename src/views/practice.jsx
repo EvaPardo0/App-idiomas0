@@ -168,7 +168,7 @@ function WeakGrammar({ lang, st, start }) {
   const gen = async (point) => {
     setBusy(point); setErr('');
     try {
-      const lvl = t.level.next ? t.level.next.L : 'C2';
+      const lvl = t.level.next && LEVELS.includes(t.level.next.name) ? t.level.next.name : 'C2';
       const items = await genGrammar(lang, point, lvl, 6);
       start([{ kind: 'gram', title: point, items: items.map((x, i) => ({ id: 'gen-' + uid() + i, lvl, point, ...x, a: x.type === 'mc' ? x.opts.indexOf([].concat(x.a)[0]) : x.a })).filter((x) => x.type !== 'mc' || x.a >= 0) }], 'Práctica');
     } catch (e) { setErr(e.message); }

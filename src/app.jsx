@@ -5,6 +5,7 @@ import { Run } from './views/run.jsx';
 import { Practice } from './views/practice.jsx';
 import { Settings } from './views/settings.jsx';
 import { buildSession, buildDiagnostic } from './plan.js';
+import { stats } from './game.js';
 
 export function App() {
   const st = useStore();
@@ -30,6 +31,7 @@ export function App() {
   return (
     <div class="app">
       <header>
+        <div class="brand"><span>Idiomas</span><small>Nv. {stats().level.lvl} · {stats().total} XP</small></div>
         <div class="seg">
           {['en', 'fr'].map((l) => (
             <button class={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{l === 'en' ? 'Inglés · US' : 'Francés · FR'}</button>

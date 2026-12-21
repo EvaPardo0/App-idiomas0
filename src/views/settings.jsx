@@ -94,6 +94,11 @@ export function Settings() {
         </div>
       </Card>
       <div class="hint center">Versión {__BUILD__}</div>
+      <button class="btn ghost wide" onClick={async () => {
+        try { if (window.__checkForUpdate) await window.__checkForUpdate(); } catch {}
+        try { const rs = await navigator.serviceWorker?.getRegistrations(); for (const r of rs || []) await r.update(); } catch {}
+        setTimeout(() => location.reload(), 1500);
+      }}>Buscar actualización</button>
     </div>
   );
 }

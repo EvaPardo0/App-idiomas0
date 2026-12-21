@@ -84,11 +84,11 @@ export function LangHeader({ lang, go }) {
         <div class="lh-row">
           <div class="lh-score" style={{ color: scoreColor(t.global) }}>{fmt(t.global)}</div>
           <div class="lh-mid">
-            <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}</div>
-            {(() => { const e = examEquivalent(lang, t); return e.label ? <div class="exam-eq">{e.label}</div> : null; })()}
+            <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}<span class="lh-sub">mi nivel</span></div>
             <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}</div>
           </div>
         </div>
+        <ExamPill lang={lang} t={t} />
         {!st.diag[lang] ? (
           <button class="btn primary wide" onClick={() => go('diag')}>Hacer el diagnóstico inicial (~25 min)</button>
         ) : (
@@ -115,5 +115,36 @@ export function Immersion({ g }) {
       <div class="row" style={{ marginTop: '0' }}>{[10, 20, 30, 45, 60].map((m) => <button class="btn sm" onClick={() => add(m)}>+{m} min</button>)}</div>
       {recent.map((x) => <div class="hint">{new Date(x.ts).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {x.type} · {x.min} min</div>)}
     </Card>
+  );
+}
+
+// Nota de examen (solo secciones oficiales) con su equivalencia y el desglose por partes
+export function ExamPill({ lang, t, open: o = false }) {
+  const [open, setOpen] = useState(o);
+  const e = examEquivalent(lang, t);
+  const name = lang === 'en' ? 'TOEFL' : 'DALF C1';
+  return (
+    <div class="exam-pill">
+      <div class="ep-top" onClick={() => setOpen(!open)}>
+        <span class="ep-l">Nota de examen</span>
+        <b style={{ color: scoreColor(t.exam) }}>{t.exam == null ? '—' : Math.round(t.exam) + '%'}</b>
+        <span class="ep-eq">{e.label || `Sin datos de ${name} aún`}</span>
+        <span class="chev">{open ? '▴' : '▾'}</span>
+      </div>
+      {open && (
+        <div class="ep-body">
+          {t.branches.filter((b) => b.exam).map((b, i) => (
+            <div class="mini-br">
+              <span>{b.name}</span>
+              <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
+              <b style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</b>
+              <span class="ep-off">{e.per[i][1]}</span>
+            </div>
+          ))}
+          {e.warn && <div class="hint" style={{ color: 'var(--r)' }}>{e.warn}</div>}
+          <div class="hint">Solo cuentan las secciones del examen, con su formato real. Tu nivel de arriba incluye además vocabulario, pronunciación y gramática.</div>
+        </div>
+      )}
+    </div>
   );
 }

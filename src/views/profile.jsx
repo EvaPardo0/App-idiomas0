@@ -6,7 +6,7 @@ import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { useState } from 'preact/hooks';
 import { Bar, Card, Level, Ring, Big } from '../ui.jsx';
 import { LANG_NAME } from '../util.js';
-import { Immersion } from './home.jsx';
+import { Immersion, ExamPill } from './home.jsx';
 import { examEquivalent } from '../exams.js';
 
 export function Profile({ openLang }) {
@@ -25,10 +25,11 @@ export function Profile({ openLang }) {
               <div class="home-lvl">
                 <div class="hint">Nivel</div>
                 <div class="cefr">{t.global == null ? '—' : t.level}</div>
-                <div class="exam-eq">{examEquivalent(l, t).label || ''}</div>
-                <div class="hint">{t.evaluated}/{t.examCount} secciones</div>
+                <div class="hint">Mi nivel</div>
               </div>
             </div>
+            <ExamPill lang={l} t={t} open />
+            <h5>Todas las habilidades</h5>
             {t.branches.map((b) => (
               <div class="mini-br">
                 <span>{b.name}</span>

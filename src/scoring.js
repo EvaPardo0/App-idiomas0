@@ -82,13 +82,17 @@ export function tree(attempts, lang, until = Infinity) {
     const level = { ...bandOf(score), per };
     return { ...b, lang, score, n: head.length, subs: subs.sort((x, y) => x.score - y.score), details: details.sort((x, y) => x.score - y.score), level };
   });
-  // La nota global es la media de las secciones del examen que ya tienen datos (no penaliza lo no evaluado;
-  // vocabulario, pronunciación y gramática son entrenamiento y no cuentan)
+  // Dos notas:
+  //  · global ("Mi nivel"): media de todo lo que has practicado (secciones del examen + vocabulario, pronunciación, gramática)
+  //  · exam: solo las secciones del examen, para la equivalencia oficial (TOEFL / DALF)
   const examB = branches.filter((b) => b.exam);
-  const withData = examB.filter((b) => b.score != null);
+  const withData = branches.filter((b) => b.score != null);
+  const examData = examB.filter((b) => b.score != null);
   const global = withData.length ? withData.reduce((t, b) => t + b.score, 0) / withData.length : null;
+  const exam = examData.length ? examData.reduce((t, b) => t + b.score, 0) / examData.length : null;
   const g = bandOf(global);
-  return { branches, global, complete: withData.length === examB.length, evaluated: withData.length, examCount: examB.length, level: g.name, levelNum: g.num, next: g.next, n: mine.filter((a) => !a.detail).length };
+  const ge = bandOf(exam);
+  return { branches, global, exam, examLevel: ge.name, examEvaluated: examData.length, complete: examData.length === examB.length, evaluated: withData.length, examCount: examB.length, level: g.name, levelNum: g.num, next: g.next, n: mine.filter((a) => !a.detail).length };
 }
 
 function a2group(branch, name) {

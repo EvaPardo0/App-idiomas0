@@ -142,3 +142,31 @@ export function Ring({ value, max, size = 64, stroke = 7, label }) {
     </div>
   );
 }
+
+// Diferencia con el día anterior con práctica
+export function Up({ d, small }) {
+  if (d == null || d === 0) return d === 0 ? <span class={'up eq' + (small ? ' sm' : '')}>=</span> : null;
+  return <span class={'up ' + (d > 0 ? 'pos' : 'neg') + (small ? ' sm' : '')}>{d > 0 ? '▲' : '▼'}{Math.abs(d)}</span>;
+}
+
+// Gráfico de progreso diario con escala de niveles
+export function ProgressChart({ series, h = 150 }) {
+  const pts = series.filter((p) => p.v != null);
+  if (pts.length < 2) return <div class="hint">Aún no hay suficientes días para ver la evolución. Vuelve mañana.</div>;
+  const w = 320, padL = 26, padB = 18, padT = 6;
+  const vals = pts.map((p) => p.v);
+  const lo = Math.max(0, Math.floor((Math.min(...vals) - 6) / 5) * 5), hi = Math.min(100, Math.ceil((Math.max(...vals) + 4) / 5) * 5);
+  const X = (i) => padL + (i * (w - padL - 4)) / (pts.length - 1);
+  const Y = (v) => padT + (1 - (v - lo) / Math.max(1, hi - lo)) * (h - padT - padB);
+  const bands = [[50, 'B1'], [65, 'B2'], [80, 'C1'], [93, 'C2']].filter(([v]) => v > lo && v < hi);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} width="100%" class="pchart">
+      {bands.map(([v, n]) => (<g><line x1={padL} x2={w - 4} y1={Y(v)} y2={Y(v)} class="pc-band" /><text x={2} y={Y(v) + 4} class="pc-t">{n}</text></g>))}
+      <polyline points={pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(' ')} fill="none" stroke="var(--acc2)" stroke-width="2.5" stroke-linejoin="round" />
+      {pts.map((p, i) => p.active && <circle cx={X(i)} cy={Y(p.v)} r="3.2" fill="var(--acc2)" />)}
+      <text x={padL} y={h - 4} class="pc-t">{pts[0].label}</text>
+      <text x={w - 4} y={h - 4} class="pc-t" text-anchor="end">{pts[pts.length - 1].label}</text>
+      <text x={X(pts.length - 1) - 4} y={Y(pts[pts.length - 1].v) - 7} class="pc-v" text-anchor="end">{Math.round(pts[pts.length - 1].v)}</text>
+    </svg>
+  );
+}

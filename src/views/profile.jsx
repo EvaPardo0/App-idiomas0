@@ -4,9 +4,10 @@ import { useStore } from '../store.js';
 import { stats, milestoneState } from '../game.js';
 import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { useState } from 'preact/hooks';
-import { Bar, Card, Level, Ring, Big } from '../ui.jsx';
+import { Bar, Card, Level, Ring, Big, Up } from '../ui.jsx';
+import { prevTree, deltaOf } from '../progress.js';
 import { LANG_NAME } from '../util.js';
-import { Immersion, ExamPill } from './home.jsx';
+import { Immersion, ExamPill, LangProgress } from './home.jsx';
 import { examEquivalent } from '../exams.js';
 
 export function Profile({ openLang }) {
@@ -18,6 +19,8 @@ export function Profile({ openLang }) {
     <div>
       {['en', 'fr'].map((l) => {
         const t = tree(st.attempts, l);
+        const prev = prevTree(st.attempts, l);
+        const pb = (id) => prev && prev.branches.find((x) => x.id === id);
         return (
           <Card class="lang-card">
             <div class="home-top" onClick={() => openLang(l)}>
@@ -28,13 +31,14 @@ export function Profile({ openLang }) {
                 <div class="hint">Mi nivel</div>
               </div>
             </div>
-            <ExamPill lang={l} t={t} open />
+            <ExamPill lang={l} t={t} open prev={prev} />
+            {t.global != null && <LangProgress lang={l} />}
             <h5>Todas las habilidades</h5>
             {t.branches.map((b) => (
               <div class="mini-br">
                 <span>{b.name}</span>
                 <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
-                <b style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</b>
+                <b style={{ color: scoreColor(b.score) }}>{fmt(b.score)}<Up d={deltaOf(b.score, pb(b.id)?.score)} small /></b>
                 {b.score != null ? <Level name={b.level.name} /> : <span class="lvl">—</span>}
               </div>
             ))}

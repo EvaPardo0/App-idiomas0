@@ -8,6 +8,7 @@ import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
 import { Branch, LangHeader } from './home.jsx';
+import { prevTree } from '../progress.js';
 import { Theory } from '../theory.jsx';
 
 const MODS = [
@@ -108,6 +109,7 @@ export function Practice({ lang, start, go }) {
     );
   }
   const t = tree(st.attempts, lang);
+  const prev = prevTree(st.attempts, lang);
   return (
     <div>
       <LangHeader lang={lang} go={go} />
@@ -120,11 +122,11 @@ export function Practice({ lang, start, go }) {
       </div>
       <h3 class="psec-h">Día a día</h3>
       {t.branches.filter((b) => !b.exam).map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} />
+        <Branch b={b} actions={ACTIONS[b.id]} prev={prev} />
       ))}
       <h3 class="psec-h">Secciones del {ex.name}</h3>
       {t.branches.filter((b) => b.exam).map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} extra={hasAI() ? <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
+        <Branch b={b} actions={ACTIONS[b.id]} prev={prev} extra={hasAI() ? <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
       ))}
       <h3 class="psec-h">Repasar y examen</h3>
       <div class="tiles">

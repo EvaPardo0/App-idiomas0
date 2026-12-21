@@ -3,7 +3,7 @@ import { useEffect, useState, useMemo } from 'preact/hooks';
 import { useStore, getState, update, uid } from '../store.js';
 import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { Big, Bar, Card, Level, Spark, Ring, Up, ProgressChart } from '../ui.jsx';
-import { prevTree, dailySeries, deltaOf } from '../progress.js';
+import { prevTree, dailySeries, recentSeries, deltaOf } from '../progress.js';
 import { stats, milestoneState } from '../game.js';
 import { today, LANG_NAME } from '../util.js';
 import { isDue } from '../srs.js';
@@ -72,7 +72,8 @@ export function Branch({ b, actions, extra, prev }) {
 
 // Evolución de una habilidad: nota al cierre de cada día + últimos intentos de cada ejercicio
 function BranchProgress({ b, actions, attempts }) {
-  const series = useMemo(() => dailySeries(attempts, b.lang, (t) => t.branches.find((x) => x.id === b.id)?.score), [attempts.length, b.id, b.lang]);
+  const pick = (t) => t.branches.find((x) => x.id === b.id)?.score;
+  const series = useMemo(() => { const d = dailySeries(attempts, b.lang, pick); return d.filter((p) => p.v != null).length >= 2 ? d : recentSeries(attempts.filter((a) => a.branch === b.id), b.lang, () => null).length ? recentSeries(attempts, b.lang, pick).filter((p, i, arr) => i === 0 || p.v !== arr[i - 1].v || i === arr.length - 1) : []; }, [attempts.length, b.id, b.lang]);
   const first = series.find((p) => p.v != null), last = series[series.length - 1];
   const rows = (actions || []).filter(([, , , subs]) => Array.isArray(subs)).map(([t, , , subs]) => {
     const raw = attempts.filter((a) => a.lang === b.lang && a.branch === b.id && subs.includes(a.sub)).slice(-15).map((a) => a.score);
@@ -107,7 +108,7 @@ export function LangHeader({ lang, go }) {
     <div>
       <Card class="lang-head">
         <div class="lh-row">
-          <div class="lh-score" style={{ color: scoreColor(t.global) }} onClick={() => setChart(!chart)}>{fmt(t.global)}<Up d={deltaOf(t.global, prev && prev.global)} /></div>
+          <div class="lh-score" style={{ color: scoreColor(t.global) }} onClick={() => setChart(!chart)}>{fmt(t.global)}<Up d={deltaOf(t.global, prev && prev.global)} /><span class="chev lh-chev">{chart ? '▴' : '▾'}</span></div>
           <div class="lh-mid">
             <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}<span class="lh-sub">mi nivel</span></div>
             <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}</div>
@@ -131,15 +132,18 @@ export function LangHeader({ lang, go }) {
 // Evolución de "Mi nivel" y de la nota de examen día a día
 export function LangProgress({ lang }) {
   const st = useStore();
-  const g = useMemo(() => dailySeries(st.attempts, lang, (t) => t.global), [st.attempts.length, lang]);
-  const e = useMemo(() => dailySeries(st.attempts, lang, (t) => t.exam), [st.attempts.length, lang]);
+  const pick = (t) => t.global, pickE = (t) => t.exam;
+  const dg = useMemo(() => dailySeries(st.attempts, lang, pick), [st.attempts.length, lang]);
+  const daily = dg.filter((p) => p.v != null).length >= 2;
+  const g = useMemo(() => (daily ? dg : recentSeries(st.attempts, lang, pick)), [st.attempts.length, lang, daily]);
+  const e = useMemo(() => (daily ? dailySeries(st.attempts, lang, pickE) : recentSeries(st.attempts, lang, pickE)), [st.attempts.length, lang, daily]);
   const f = g.find((p) => p.v != null), l = g[g.length - 1];
   if (g.filter((p) => p.v != null).length < 2) return null;
   return (
     <div class="bprog">
-      <div class="trend">Evolución{f && l && l.v != null && f !== l ? <> · desde el {f.label}: <Up d={deltaOf(l.v, f.v)} /></> : null}</div>
+      <div class="trend">{daily ? 'Mi nivel · por días' : 'Mi nivel · hoy'}{f && l && l.v != null && f !== l ? <> · <Up d={deltaOf(l.v, f.v)} /></> : null}</div>
       <ProgressChart series={g} />
-      {e.some((p) => p.v != null) && <><div class="trend">Nota de examen</div><ProgressChart series={e} h={110} /></>}
+      {e.filter((p) => p.v != null).length >= 2 && <><div class="trend">Nota de examen</div><ProgressChart series={e} h={110} /></>}
     </div>
   );
 }

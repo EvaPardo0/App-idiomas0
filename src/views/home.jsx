@@ -33,11 +33,9 @@ function Branch({ b }) {
         <span class="branch-n" style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</span>
       </div>
       <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
-      <div class="next">
-        {b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios
-      </div>
       {open && (
         <div class="branch-body">
+          <div class="next">{b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios</div>
           {b.level.per.some((p) => p.raw) && <h5>Acierto según dificultad del ejercicio</h5>}
           {b.level.per.filter((p) => p.raw).map((p) => (
             <Bar small label={'Ejercicios ' + p.L} value={p.score} right={`${fmt(p.score)} (${p.raw})`} />
@@ -95,8 +93,7 @@ export function Home({ lang, go }) {
       <Card>
         <h3>Ramas</h3>
         {t.branches.map((b) => <Branch b={b} />)}
-        <div class="scale">{BANDS.map(([n, v], i) => <span><b>{n}</b> {i === 0 ? '<50' : v + (BANDS[i + 1] ? '–' + (BANDS[i + 1][1] - 1) : '+')}</span>)}</div>
-        <div class="hint">La nota de cada habilidad es directamente tu nivel. En vocabulario, gramática, comprensión y escritura se calcula según la dificultad de cada ejercicio: acertar uno C2 sube mucho y fallar uno B1 baja mucho. La nota del idioma es la media de las habilidades que ya has practicado.</div>
+
       </Card>
       {st.diag[lang] && <button class="btn ghost wide" onClick={() => go('diag')}>Repetir diagnóstico</button>}
     </div>

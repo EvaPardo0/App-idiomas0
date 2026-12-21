@@ -2,7 +2,8 @@
 // y un resumen del nivel en cada idioma.
 import { useStore } from '../store.js';
 import { stats, milestoneState } from '../game.js';
-import { tree, fmt, scoreColor } from '../scoring.js';
+import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
+import { useState } from 'preact/hooks';
 import { Bar, Card, Level, Ring } from '../ui.jsx';
 import { LANG_NAME } from '../util.js';
 import { Immersion } from './home.jsx';
@@ -56,8 +57,28 @@ export function Profile({ openLang }) {
         {milestoneState(g).map((m) => (
           <Bar small label={`${m.label} · ${m.done}/${m.total}`} value={m.next ? (100 * m.v) / m.next : 100} right={m.next ? `${m.v} / ${m.next}` : `${m.v} ✓`} />
         ))}
-        <div class="hint">XP: nota/10 por ejercicio, +2 si sacas ≥80 y +5 si sacas ≥90, multiplicado por nivel (B2 ×1,2 · C1 ×1,5 · C2 ×2). Las rachas de aciertos suman bonus. La racha diaria cuenta los días en que llegas a {g.goal} XP.</div>
       </Card>
+      <HowItWorks goal={g.goal} />
     </div>
+  );
+}
+
+function HowItWorks({ goal }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <div class="branch-h" onClick={() => setOpen(!open)} style={{ marginBottom: '0' }}>
+        <div class="branch-name"><span class="chev">{open ? '▾' : '▸'}</span> Cómo funcionan las notas</div>
+      </div>
+      {open && (
+        <div class="how">
+          <div class="scale">{BANDS.map(([n, v], i) => <span><b>{n}</b> {i === 0 ? '<50' : v + (BANDS[i + 1] ? '–' + (BANDS[i + 1][1] - 1) : '+')}</span>)}</div>
+          <p>La nota de cada habilidad es tu nivel en ella, con esta escala. La nota del idioma es la media de las habilidades que ya has practicado.</p>
+          <p>En vocabulario, gramática, comprensión y escritura cuenta la dificultad del ejercicio: acertar uno C2 sube mucho y fallar uno B1 baja mucho. En pronunciación y fluidez es la calidad medida en tu audio.</p>
+          <p><b>XP:</b> cada ejercicio da su nota/10, más un extra si sacas 80 o 90, multiplicado por el nivel del ejercicio (B2 ×1,2 · C1 ×1,5 · C2 ×2). Los aciertos seguidos suman bonus.</p>
+          <p><b>Racha:</b> días seguidos llegando a tu objetivo de {goal} XP (lo cambias en Ajustes).</p>
+        </div>
+      )}
+    </Card>
   );
 }

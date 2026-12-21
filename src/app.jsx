@@ -32,7 +32,7 @@ export function App() {
   return (
     <div class="app">
       <header>
-        <div class="brand"><span>Idiomas</span><small onClick={() => setView('profile')}>{stats().streak} días · Nv. {stats().level.lvl}</small></div>
+        <div class="brand"><span>Idiomas</span><small onClick={() => setView('profile')}>{stats().streak} {stats().streak === 1 ? 'día' : 'días'} · Nv. {stats().level.lvl}</small></div>
         {(view === 'home' || view === 'practice') && <div class="seg">
           {['en', 'fr'].map((l) => (
             <button class={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{l === 'en' ? 'Inglés · US' : 'Francés · FR'}</button>

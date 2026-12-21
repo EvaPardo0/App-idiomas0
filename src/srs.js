@@ -28,5 +28,5 @@ export const isDue = (id) => {
 };
 export const isMature = (id) => {
   const s = getState().srs[id];
-  return s && s.ivl >= 7;
+  return s && s.reps >= 3;
 };

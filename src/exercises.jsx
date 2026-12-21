@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addAttempts, logError } from './store.js';
 import { review, isMature } from './srs.js';
+import { getState } from './store.js';
 import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
 import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
@@ -16,9 +17,35 @@ const Next = ({ onClick, label = 'Siguiente' }) => (
 );
 
 // ---------------- Vocabulario ----------------
+// Quita el término de su frase de ejemplo (para ejercicios de contexto)
+function blankOut(card) {
+  const core = card.t.replace(/^(to |a |an |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, '').split(' / ')[0].trim();
+  const words = core.split(' ');
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // intenta el término completo y luego sin la primera palabra flexionable
+  for (const cand of [core, words.length > 2 ? words.slice(1).join(' ') : null]) {
+    if (!cand) continue;
+    const re = new RegExp('\\b' + esc(cand).replace(/\s+/g, '\\s+') + '\\w*', 'i');
+    if (re.test(card.ex)) return card.ex.replace(re, '_____');
+  }
+  // primera palabra con flexión (to struggle → struggled)
+  if (words.length <= 3 && words[0].length > 3) {
+    const re = new RegExp('\\b' + esc(words[0].slice(0, Math.max(4, words[0].length - 2))) + '\\w*' + (words.length > 1 ? '(\\s+\\S+){0,' + (words.length - 1) + '}' : ''), 'i');
+    if (re.test(card.ex)) return card.ex.replace(re, '_____');
+  }
+  return null;
+}
+
 export function VocabItem({ lang, card, pool, diag, onNext }) {
   // Siempre directo a las opciones (con «No lo sé» disponible), también en el diagnóstico
-  const mode = useMemo(() => (!diag && isMature(card.id) ? (hasAI() && Math.random() < 0.35 ? 'use' : 'type') : 'mc'), [card.id]);
+  const cloze = useMemo(() => blankOut(card), [card.id]);
+  const mode = useMemo(() => {
+    if (diag) return 'mc';
+    const s = getState().srs[card.id];
+    if (isMature(card.id)) return hasAI() && Math.random() < 0.35 ? 'use' : 'type';
+    if (s && s.reps >= 1 && cloze) return 'cloze';
+    return 'mc';
+  }, [card.id]);
   const [stage, setStage] = useState(mode); // ask → mc | type → done
   const [ans, setAns] = useState('');
   const [res, setRes] = useState(null);
@@ -45,7 +72,18 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
   return (
     <Card>
       <div class="meta"><Level name={card.lvl} /> {card.topic}</div>
-      {stage === 'use' ? (
+      {stage === 'cloze' ? (
+        <>
+          <div class="hint">Completa la frase:</div>
+          <div class="q">{cloze}</div>
+          <div class="opts">
+            {opts.map((o) => (
+              <button class="opt" onClick={() => finish(o.id === card.id ? 100 : 0, 'contexto')}>{o.t}</button>
+            ))}
+            <button class="btn ghost sm" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>
+          </div>
+        </>
+      ) : stage === 'use' ? (
         <UseIt lang={lang} card={card} onScore={(sc) => finish(sc, 'frase propia')} />
       ) : stage === 'type' ? (
         <>

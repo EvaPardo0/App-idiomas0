@@ -204,3 +204,23 @@ a.btn { text-decoration: none; } .btn.disabled { opacity: .45; pointer-events: n
 .brand small { cursor: pointer; }
 .ring-l small { font-size: 9px; }
 .how { font-size: 14px; line-height: 1.5; color: var(--mute); } .how p { margin: 8px 0; } .how b { color: var(--ink); }
+
+/* Practicar: secciones con baldosas grandes */
+.lvl-pick { display: flex; align-items: center; gap: 10px; margin: 4px 0 14px; }
+.lvl-pick > span { font-size: 13px; color: var(--mute); font-weight: 600; }
+.seg.small { flex: 1; } .seg.small button { padding: 8px 4px; font-size: 14px; }
+.psec { margin-bottom: 18px; }
+.psec-h { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--mute); margin: 0 2px 8px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 18px; padding: 16px 14px; min-height: 92px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; font: inherit; position: relative; overflow: hidden; box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 4px 14px rgba(16,24,40,.04); }
+.tile b { font-size: 17px; } .tile small { font-size: 13px; color: var(--mute); }
+.tile::before { content: ''; position: absolute; top: 14px; left: 14px; width: 26px; height: 6px; border-radius: 3px; background: var(--tc, var(--acc2)); }
+.tile:active { transform: scale(.98); }
+.ic-talk { --tc: #7a5cff; } .ic-sound { --tc: #12a150; } .ic-ear { --tc: #0ea5e9; } .ic-word { --tc: #e0a100; } .ic-gram { --tc: #ec4899; } .ic-err { --tc: #d9473f; } .ic-exam { --tc: #3c5bd6; }
+.sub-h { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; }
+.sub-h h2 { margin: 0; font-size: 22px; }
+.back { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 20px; }
+.chips::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; }
+.chips, .tabs { scrollbar-width: none; }
+.chips button { padding: 9px 14px; font-size: 14px; }
+.psec .card.mod { margin-top: 10px; }

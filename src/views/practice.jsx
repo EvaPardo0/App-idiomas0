@@ -43,7 +43,7 @@ export function Practice({ lang, start }) {
     const list = byLvl(chooser === 'conv' ? CONV[lang] : WRITE[lang]);
     return (
       <>
-        <button class="btn ghost sm" onClick={() => setChooser(null)}>← Volver</button>
+        <div class="sub-h"><button class="back" onClick={() => setChooser(null)}>←</button><h2>{chooser === 'conv' ? 'Conversación' : 'Escribir'}</h2></div>
         <Card>
           <h3>{chooser === 'conv' ? 'Elige una conversación' : 'Elige una tarea de escritura'}</h3>
           {list.map((x) => (
@@ -56,46 +56,76 @@ export function Practice({ lang, start }) {
       </>
     );
   }
+  const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro C2' : 'Simulacro DALF', m.minutes); };
+  const nErr = errorCards(lang, 99).length;
+  const SECTIONS = [
+    ['Hablar', [
+      ['conv', 'Conversación', 'Roles reales con IA', 'ic-talk', () => run('conv')],
+      ['flu', 'Habla libre', '60–90 s con nota', 'ic-talk', () => run('flu')],
+      ['pron', 'Pronunciación', 'Nota por fonema', 'ic-sound', () => run('pron')],
+      ['pair', 'Pares mínimos', 'ship / sheep…', 'ic-sound', () => run('pair')],
+      ['shadow', 'Shadowing', 'Escucha y repite', 'ic-sound', () => run('shadow')],
+      ['ph', 'Fonemas', 'Tu mapa de sonidos', 'ic-sound', () => setTab('ph')],
+    ]],
+    ['Escuchar', [
+      ['list', 'Comprensión', 'Audios con preguntas', 'ic-ear', () => run('list')],
+      ['dict', 'Dictado', 'Escribe lo que oyes', 'ic-ear', () => run('dict')],
+    ]],
+    ['Vocabulario', [
+      ['vocab', 'Tarjetas', 'Repaso espaciado', 'ic-word', () => run('vocab')],
+      ['bank', 'Banco', 'Todas las listas', 'ic-word', () => setTab('bank')],
+      ['mine', 'Mi vocabulario', 'Añadir y generar', 'ic-word', () => setTab('vocab')],
+    ]],
+    ['Gramática y escritura', [
+      ['gram', 'Gramática', 'Teoría y ejercicios', 'ic-gram', () => setTab('gram')],
+      ['write', 'Escribir', 'Redacciones con nota', 'ic-gram', () => run('write')],
+    ]],
+    ['Repasar y examen', [
+      ['err', 'Tus errores', nErr ? `${nErr} pendientes` : 'Al día', 'ic-err', () => (nErr ? run('err') : setTab('err'))],
+      ['mock', 'Simulacro', lang === 'en' ? 'C2 Proficiency · 75 min' : 'DALF · 75 min', 'ic-exam', mock],
+      ['res', 'Recursos', 'Diccionarios y nativos', 'ic-exam', () => setTab('res')],
+    ]],
+  ];
+  if (tab !== 'mods') {
+    const TITLES = { ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
+    return (
+      <div>
+        <div class="sub-h">
+          <button class="back" onClick={() => setTab('mods')}>←</button>
+          <h2>{TITLES[tab]}</h2>
+        </div>
+        {tab === 'ph' && <PhonemeLab lang={lang} st={st} start={start} />}
+        {tab === 'bank' && <Bank lang={lang} st={st} start={start} />}
+        {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
+        {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
+        {tab === 'err' && <Errors lang={lang} st={st} />}
+        {tab === 'res' && <Resources lang={lang} />}
+      </div>
+    );
+  }
   return (
     <div>
-      <div class="tabs">
-        <button class={tab === 'mods' ? 'on' : ''} onClick={() => setTab('mods')}>Módulos</button>
-        <button class={tab === 'bank' ? 'on' : ''} onClick={() => setTab('bank')}>Banco</button>
-        <button class={tab === 'ph' ? 'on' : ''} onClick={() => setTab('ph')}>Fonemas</button>
-        <button class={tab === 'vocab' ? 'on' : ''} onClick={() => setTab('vocab')}>Mi vocabulario</button>
-        <button class={tab === 'gram' ? 'on' : ''} onClick={() => setTab('gram')}>Gramática</button>
-        <button class={tab === 'err' ? 'on' : ''} onClick={() => setTab('err')}>Errores</button>
-        <button class={tab === 'res' ? 'on' : ''} onClick={() => setTab('res')}>Recursos</button>
+      <div class="lvl-pick">
+        <span>Nivel</span>
+        <div class="seg small">
+          <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
+          {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
+        </div>
       </div>
-      {tab === 'mods' && (
-        <>
-          <div class="chips">
-            <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
-            {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
+      {SECTIONS.map(([sec, tiles]) => (
+        <section class="psec">
+          <h3 class="psec-h">{sec}</h3>
+          <div class="tiles">
+            {tiles.map(([k, t, d, ic, fn]) => (
+              <button class={'tile ' + ic} onClick={fn}>
+                <b>{t}</b>
+                <small>{d}</small>
+              </button>
+            ))}
           </div>
-          <Card class="mod mock">
-            <div onClick={() => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro C2' : 'Simulacro DALF', m.minutes); }} class="mod-in">
-              <div><b>Simulacro de examen {lang === 'en' ? 'C2 Proficiency' : 'DALF C1/C2'}</b><div class="hint">Gramática, transformaciones, léxico, audios, redacción y expresión oral · 75 min con cronómetro</div></div>
-              <span>→</span>
-            </div>
-          </Card>
-          {hasAI() && <GenListen lang={lang} lvl={lvl} start={start} />}
-          {MODS.map(([k, n, d]) => (
-            <Card class="mod" >
-              <div onClick={() => run(k)} class="mod-in">
-                <div><b>{n}</b><div class="hint">{d}</div></div>
-                <span>→</span>
-              </div>
-            </Card>
-          ))}
-        </>
-      )}
-      {tab === 'ph' && <PhonemeLab lang={lang} st={st} start={start} />}
-      {tab === 'bank' && <Bank lang={lang} st={st} start={start} />}
-      {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
-      {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
-      {tab === 'err' && <Errors lang={lang} st={st} />}
-      {tab === 'res' && <Resources lang={lang} />}
+          {sec === 'Escuchar' && hasAI() && <GenListen lang={lang} lvl={lvl} start={start} />}
+        </section>
+      ))}
     </div>
   );
 }
@@ -176,7 +206,7 @@ function WeakGrammar({ lang, st, start }) {
   };
   if (th) return (
     <>
-      <button class="btn ghost sm" onClick={() => setTh(null)}>← Volver</button>
+      <div class="sub-h"><button class="back" onClick={() => setTh(null)}>←</button><h2 style={{ fontSize: '18px' }}>{th}</h2></div>
       <Card><Theory lang={lang} point={th} /></Card>
       <button class="btn primary wide" onClick={() => start([{ kind: 'gram', title: th, items: shuffle(c.grammar.filter((g) => g.point === th)) }], 'Práctica')}>Practicar {th}</button>
     </>
@@ -292,7 +322,7 @@ function PhonemeLab({ lang, st, start }) {
     const s = sc(sel);
     return (
       <>
-        <button class="btn ghost sm" onClick={() => setSel(null)}>← Fonemas</button>
+        <div class="sub-h"><button class="back" onClick={() => setSel(null)}>←</button><h2>/{sel}/</h2></div>
         <Card>
           <div class="ph-big">/{sel}/</div>
           <div class="center"><b>{d.name}</b></div>

@@ -129,3 +129,39 @@ h5 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spac
 .bank-top .hint { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bank-st { font-size: 11px; font-weight: 600; flex: none; }
 .bank-body { padding: 8px 0 2px; }
+.stats { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 12px; }
+.stats .week { flex: 1 1 100%; } .stats .ring { flex: none; } .stats .lvlbox { flex: 1; min-width: 120px; }
+.ring { position: relative; display: flex; align-items: center; justify-content: center; flex: none; }
+.ring-l { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+.ring svg { position: absolute; inset: 0; }
+.ring-l { text-align: center; line-height: 1; } .ring-l b { font-size: 16px; } .ring-l small { font-size: 10px; color: var(--mute); }
+.stat { display: flex; flex-direction: column; line-height: 1.1; } .stat b { font-size: 22px; } .stat small { font-size: 11px; color: var(--mute); }
+.lvlbox .bar-track { margin: 4px 0 2px; height: 6px; }
+.week { display: flex; justify-content: space-between; align-items: flex-end; height: 50px; }
+.wk { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: 1; } .wk-b { width: 60%; border-radius: 3px; } .wk small { font-size: 10px; color: var(--mute); }
+.combo { color: var(--acc2); margin-right: 6px; }
+.toast { position: fixed; top: calc(env(safe-area-inset-top) + 12px); left: 50%; transform: translateX(-50%); background: var(--acc); color: var(--bg); font-weight: 700; padding: 8px 14px; border-radius: 20px; z-index: 20; animation: toast 1.6s ease forwards; font-size: 14px; }
+@keyframes toast { 0% { opacity: 0; transform: translate(-50%, -10px); } 15% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -6px); } }
+.xp-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.xp-sum div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 4px; text-align: center; display: flex; flex-direction: column; }
+.xp-sum b { font-size: 19px; } .xp-sum small { font-size: 10px; color: var(--mute); }
+.card.hit { border-color: var(--g); background: color-mix(in srgb, var(--g) 8%, var(--card)); line-height: 1.6; }
+.result { animation: rise .25s ease; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.q { white-space: pre-line; }
+.theory { background: var(--bg); border-radius: 12px; padding: 12px; margin-top: 10px; font-size: 14px; line-height: 1.45; }
+.th-h { font-weight: 700; font-size: 16px; margin-bottom: 4px; }
+.th-intro { margin: 4px 0 10px; color: var(--mute); }
+.th-rule { display: flex; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.th-n { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--acc); color: var(--bg); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.th-ex { font-style: italic; margin-top: 3px; color: var(--acc2); }
+.th-ex .listen button { padding: 2px 8px; }
+.th-traps { margin-top: 10px; padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--r) 9%, var(--card)); }
+.gram-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.big-opt { font-size: 22px; font-weight: 700; text-align: center; padding: 18px 8px; display: flex; flex-direction: column; gap: 4px; }
+.big-opt small { font-size: 12px; font-weight: 500; color: var(--mute); }
+.ph-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 8px; margin-top: 10px; }
+.ph-cell { border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 10px 4px; display: flex; flex-direction: column; align-items: center; font: inherit; }
+.ph-cell b { font-size: 18px; } .ph-cell small { color: var(--mute); font-size: 12px; }
+.ph-big { font-size: 56px; font-weight: 800; text-align: center; color: var(--acc2); }

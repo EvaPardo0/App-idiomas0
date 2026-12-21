@@ -64,6 +64,13 @@ export function Settings() {
           <span>Minutos al día</span>
           <select class="inp" value={s.minutes} onChange={(e) => setSettings({ minutes: +e.target.value })}>{[10, 15, 20, 30, 45].map((m) => <option>{m}</option>)}</select>
         </label>
+        <label class="fld">
+          <span>Objetivo diario (XP)</span>
+          <select class="inp" value={s.dailyGoal} onChange={(e) => setSettings({ dailyGoal: +e.target.value })}>{[80, 100, 150, 200, 300, 400].map((m) => <option>{m}</option>)}</select>
+        </label>
+        <label class="fld" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <input type="checkbox" checked={s.sound !== false} onChange={(e) => setSettings({ sound: e.target.checked })} /> <span>Sonidos de acierto y fallo</span>
+        </label>
         <Field k="voiceEn" label="Voz inglés" />
         <Field k="voiceFr" label="Voz francés" />
       </Card>

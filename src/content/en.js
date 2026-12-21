@@ -1,3 +1,6 @@
+import { EN_THEORY, EN_POINT_MAP } from './en_theory.js';
+export { EN_THEORY as THEORY, EN_POINT_MAP as POINT_MAP };
+import { TECH_EN } from './tech.js';
 import { EN_GENERAL } from './en_general.js';
 import { EN_GRAMMAR } from './en_grammar.js';
 import { EN_PRON, EN_LISTEN, EN_FLU } from './en_extra.js';
@@ -210,6 +213,8 @@ export const PHONEMES = {
   'j': { name: '/j/ yes', how: 'Como la «i» de «hielo», suave, sin convertirla en «ll» fuerte.', ex: ['yes', 'use', 'year'] },
   't': { name: '/t/ (flap)', how: 'Entre vocales en americano suena como una «r» española suave: «better», «metal», «little».', ex: ['better', 'metal', 'hotter'] },
   's': { name: '/s/ speak', how: 'Nunca añadas una «e» delante de s + consonante: «specific», no «especific».', ex: ['specific', 'statistic', 'start'] },
+  'ɔ': { name: '/ɔ/ thought', how: 'O abierta y larga con labios algo redondeados (thought, law). En muchas zonas de EE. UU. se acerca a /ɑ/.', ex: ['thought', 'law', 'caught'] },
+  'oʊ': { name: '/oʊ/ go', how: 'Diptongo: «o» que se cierra hacia «u». No la dejes en una «o» pura.', ex: ['go', 'though', 'notebook'] },
   'ɛ': { name: '/ɛ/ bed', how: 'Como la «e» española, pero algo más abierta.', ex: ['bed', 'test', 'vessel'] },
   'k': { name: '/k/ cat', how: 'Aspirada al principio de sílaba tónica: suelta un poco de aire.', ex: ['cat', 'consider', 'architecture'] },
   'f': { name: '/f/ rough', how: 'Igual que en español; ojo con «gh» final que suena /f/: rough, enough.', ex: ['rough', 'enough', 'fix'] },
@@ -225,11 +230,14 @@ for (const [lvl, cats] of Object.entries(GEN))
       seen.add(t.toLowerCase());
       V.push([t, pos, def, es, ex, lvl, topic]);
     }
+for (const row of TECH_EN) if (!seen.has(row[0].toLowerCase())) { seen.add(row[0].toLowerCase()); V.push(row); }
 for (const [point, list] of Object.entries(GRAM))
   for (const [lvl, type, q, opts, a, exp] of list) G.push(type === 'mc' ? { lvl, point, type, q, opts, a, exp } : { lvl, point, type, q, a: opts, exp: a });
 for (const [lvl, text, focus] of EN_PRON) P.push({ lvl, text, focus });
 for (const [lvl, rate, text, qs] of EN_LISTEN) L.push({ lvl, rate, text, qs: qs.map(([q, opts, a]) => ({ q, opts, a })) });
 for (const [lvl, q] of EN_FLU) F.push({ lvl, q });
+
+for (const g of G) g.point = EN_POINT_MAP[g.point] || g.point;
 
 let i = 0;
 export default {

@@ -1,3 +1,6 @@
+import { FR_THEORY, FR_POINT_MAP } from './fr_theory.js';
+export { FR_THEORY as THEORY, FR_POINT_MAP as POINT_MAP };
+import { TECH_FR } from './tech.js';
 import { FR_GENERAL } from './fr_general.js';
 import { FR_GRAMMAR } from './fr_grammar.js';
 import { FR_PRON, FR_LISTEN, FR_FLU } from './fr_extra.js';
@@ -205,11 +208,14 @@ for (const [lvl, cats] of Object.entries(GEN))
       seen.add(t.toLowerCase());
       V.push([t, pos, def, es, ex, lvl, topic]);
     }
+for (const row of TECH_FR) if (!seen.has(row[0].toLowerCase())) { seen.add(row[0].toLowerCase()); V.push(row); }
 for (const [point, list] of Object.entries(GRAM))
   for (const [lvl, type, q, opts, a, exp] of list) G.push(type === 'mc' ? { lvl, point, type, q, opts, a, exp } : { lvl, point, type, q, a: opts, exp: a });
 for (const [lvl, text, focus] of FR_PRON) P.push({ lvl, text, focus });
 for (const [lvl, rate, text, qs] of FR_LISTEN) L.push({ lvl, rate, text, qs: qs.map(([q, opts, a]) => ({ q, opts, a })) });
 for (const [lvl, q] of FR_FLU) F.push({ lvl, q });
+
+for (const g of G) g.point = FR_POINT_MAP[g.point] || g.point;
 
 let i = 0;
 export default {

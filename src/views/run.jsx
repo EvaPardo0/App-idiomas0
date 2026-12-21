@@ -5,11 +5,15 @@ import { useStore, update } from '../store.js';
 import { tree, BRANCHES, fmt, scoreColor } from '../scoring.js';
 import { Big, Bar, Delta, Card, Level } from '../ui.jsx';
 import { snapshot } from './home.jsx';
+import { stats } from '../game.js';
+import { sfx } from '../sound.js';
+import { useEffect } from 'preact/hooks';
 
 export function Run({ lang, blocks, diag, title, onExit }) {
   const st = useStore();
   const t0 = useMemo(() => Date.now(), []);
   const before = useMemo(() => tree(st.attempts, lang), []);
+  const g0 = useMemo(() => stats(), []);
   const [bi, setBi] = useState(0);
   const [res, setRes] = useState([]);
   const done = bi >= blocks.length;
@@ -38,10 +42,31 @@ export function Run({ lang, blocks, diag, title, onExit }) {
   }
 
   const after = tree(st.attempts, lang);
+  const g1 = stats();
+  const flat = res.flatMap((r) => r.scores);
+  const xp = flat.reduce((t, s) => t + (s.xp || 0), 0);
+  const maxCombo = flat.reduce((t, s) => Math.max(t, s.combo || 0), 0);
+  const goalHit = g0.today < g1.goal && g1.today >= g1.goal;
+  const lvlUp = g1.level.lvl > g0.level.lvl;
+  const levelsUp = after.branches.filter((b) => b.level.num > before.branches.find((x) => x.id === b.id).level.num);
   const all = res.flatMap((r) => r.scores.map((s) => s.score)).filter((x) => x != null);
   const sessionScore = all.length ? all.reduce((a, b) => a + b, 0) / all.length : null;
   return (
     <div>
+      <Celebrate on={goalHit || lvlUp || levelsUp.length > 0} />
+      <div class="xp-sum">
+        <div><b>+{xp}</b><small>XP</small></div>
+        <div><b>{maxCombo}</b><small>mejor racha</small></div>
+        <div><b>{g1.today}/{g1.goal}</b><small>objetivo hoy</small></div>
+        <div><b>{g1.streak}</b><small>días seguidos</small></div>
+      </div>
+      {(goalHit || lvlUp || levelsUp.length > 0) && (
+        <Card class="hit">
+          {goalHit && <div><b>Objetivo diario cumplido.</b> Racha: {g1.streak} {g1.streak === 1 ? 'día' : 'días'}.</div>}
+          {lvlUp && <div><b>Nivel {g1.level.lvl}</b> alcanzado.</div>}
+          {levelsUp.map((b) => <div><b>{b.name}: {b.level.name}</b> conseguido.</div>)}
+        </Card>
+      )}
       <Card>
         <Big value={sessionScore} label={diag ? 'Nota del diagnóstico' : 'Nota de la sesión'} sub={`${all.length} ejercicios · ${Math.round((Date.now() - t0) / 60000)} min`} />
         {res.filter((r) => r.scores.length).map((r) => {
@@ -81,4 +106,9 @@ export function Run({ lang, blocks, diag, title, onExit }) {
       <button class="btn primary wide" onClick={onExit}>Volver al inicio</button>
     </div>
   );
+}
+
+function Celebrate({ on }) {
+  useEffect(() => { if (on) sfx('level'); }, []);
+  return null;
 }

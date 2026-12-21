@@ -1,16 +1,18 @@
 // Práctica libre por módulo + gestión de vocabulario propio + registro de errores.
 import { useState } from 'preact/hooks';
 import { useStore, update, uid } from '../store.js';
-import { content, pick, shuffle } from '../util.js';
+import { content, pick, shuffle, PAIRS, PHONEMES } from '../util.js';
 import { dictItems } from '../plan.js';
-import { LEVELS, tree } from '../scoring.js';
+import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar } from '../ai.js';
-import { Card, Err, Level, Listen } from '../ui.jsx';
+import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
+import { Theory } from '../theory.jsx';
 
 const MODS = [
   ['vocab', 'Vocabulario', 'Tarjetas con repetición espaciada'],
   ['gram', 'Gramática', 'Ejercicios por punto gramatical'],
   ['pron', 'Pronunciación', 'Lectura con nota por fonema'],
+  ['pair', 'Pares mínimos', 'Oído + voz: ship/sheep, rue/roue…'],
   ['list', 'Comprensión', 'Audios con preguntas'],
   ['dict', 'Dictado', 'Escribe lo que oyes'],
   ['flu', 'Fluidez', 'Habla libre 60–90 s'],
@@ -24,8 +26,8 @@ export function Practice({ lang, start }) {
   const byLvl = (l) => (lvl ? l.filter((x) => x.lvl === lvl) : l);
 
   const run = (kind) => {
-    const src = { vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency }[kind];
-    const n = { vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1 }[kind];
+    const src = { vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
+    const n = { vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
     const items = pick(byLvl(src), n);
     start([{ kind, title: MODS.find((m) => m[0] === kind)[1], items, pool: c.vocab }], 'Práctica');
   };
@@ -35,8 +37,9 @@ export function Practice({ lang, start }) {
       <div class="tabs">
         <button class={tab === 'mods' ? 'on' : ''} onClick={() => setTab('mods')}>Módulos</button>
         <button class={tab === 'bank' ? 'on' : ''} onClick={() => setTab('bank')}>Banco</button>
+        <button class={tab === 'ph' ? 'on' : ''} onClick={() => setTab('ph')}>Fonemas</button>
         <button class={tab === 'vocab' ? 'on' : ''} onClick={() => setTab('vocab')}>Mi vocabulario</button>
-        <button class={tab === 'gram' ? 'on' : ''} onClick={() => setTab('gram')}>Puntos flojos</button>
+        <button class={tab === 'gram' ? 'on' : ''} onClick={() => setTab('gram')}>Gramática</button>
         <button class={tab === 'err' ? 'on' : ''} onClick={() => setTab('err')}>Errores</button>
       </div>
       {tab === 'mods' && (
@@ -55,6 +58,7 @@ export function Practice({ lang, start }) {
           ))}
         </>
       )}
+      {tab === 'ph' && <PhonemeLab lang={lang} st={st} start={start} />}
       {tab === 'bank' && <Bank lang={lang} st={st} start={start} />}
       {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
       {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
@@ -125,8 +129,9 @@ function WeakGrammar({ lang, st, start }) {
   const t = tree(st.attempts, lang).branches.find((b) => b.id === 'gram');
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
+  const [th, setTh] = useState(null);
   const points = [...new Set(c.grammar.map((g) => g.point))];
-  const scored = points.map((p) => ({ p, s: t.subs.find((x) => x.name === p) })).sort((a, b) => (a.s ? a.s.score : 101) - (b.s ? b.s.score : 101));
+  const scored = points.map((p) => ({ p, s: t.subs.find((x) => x.name === p), n: c.grammar.filter((g) => g.point === p).length })).sort((a, b) => (a.s ? a.s.score : 101) - (b.s ? b.s.score : 101));
   const gen = async (point) => {
     setBusy(point); setErr('');
     try {
@@ -136,16 +141,25 @@ function WeakGrammar({ lang, st, start }) {
     } catch (e) { setErr(e.message); }
     setBusy('');
   };
+  if (th) return (
+    <>
+      <button class="btn ghost sm" onClick={() => setTh(null)}>← Volver</button>
+      <Card><Theory lang={lang} point={th} /></Card>
+      <button class="btn primary wide" onClick={() => start([{ kind: 'gram', title: th, items: shuffle(c.grammar.filter((g) => g.point === th)) }], 'Práctica')}>Practicar {th}</button>
+    </>
+  );
   return (
     <Card>
-      <h3>Puntos gramaticales (de peor a mejor)</h3>
+      <h3>Gramática por categorías</h3>
+      <div class="hint">Ordenadas de peor a mejor nota. Abre la teoría antes de practicar.</div>
       <Err msg={err} />
-      {scored.map(({ p, s }) => (
-        <div class="vrow">
-          <div><b>{p}</b> <span class="hint">{s ? Math.round(s.score) + ' · ' + s.n + ' intentos' : 'sin datos'}</span></div>
-          <div class="row">
-            <button class="btn sm" onClick={() => start([{ kind: 'gram', title: p, items: shuffle(c.grammar.filter((g) => g.point === p)) }], 'Práctica')}>Practicar</button>
-            {hasAI() && <button class="btn ghost sm" disabled={!!busy} onClick={() => gen(p)}>{busy === p ? 'Generando…' : 'Nuevos con IA'}</button>}
+      {scored.map(({ p, s, n }) => (
+        <div class="gram-row">
+          <Bar small label={p} value={s ? s.score : null} right={s ? Math.round(s.score) : `— · ${n} ej.`} />
+          <div class="row" style={{ marginTop: '4px' }}>
+            <button class="btn ghost sm" onClick={() => setTh(p)}>Teoría</button>
+            <button class="btn sm" onClick={() => start([{ kind: 'gram', title: p, items: shuffle(c.grammar.filter((g) => g.point === p)) }], 'Práctica')}>Practicar ({n})</button>
+            {hasAI() && <button class="btn ghost sm" disabled={!!busy} onClick={() => gen(p)}>{busy === p ? 'Generando…' : '+6 con IA'}</button>}
           </div>
         </div>
       ))}
@@ -201,7 +215,7 @@ function Bank({ lang, st, start }) {
       </div>
       <input class="inp" placeholder="Buscar (inglés, francés o español)" value={q} onInput={(e) => setQ(e.target.value)} />
       <Card>
-        <div class="row" style={{ marginTop: 0, justifyContent: 'space-between' }}>
+        <div class="row" style={{ marginTop: '0', justifyContent: 'space-between' }}>
           <span><b>{list.length}</b> entradas · {known} dominadas</span>
           {list.length > 0 && <button class="btn primary sm" onClick={() => start([{ kind: 'vocab', title: (cat || 'Vocabulario') + (lvl ? ' ' + lvl : ''), items: shuffle(list).slice(0, 20), pool: c.vocab }], 'Práctica')}>Practicar 20</button>}
         </div>
@@ -228,5 +242,50 @@ function Bank({ lang, st, start }) {
         {list.length > limit && <button class="btn ghost wide" onClick={() => setLimit(limit + 100)}>Ver más ({list.length - limit})</button>}
       </Card>
     </>
+  );
+}
+
+function PhonemeLab({ lang, st, start }) {
+  const c = content(lang);
+  const pron = tree(st.attempts, lang).branches.find((b) => b.id === 'pron');
+  const sc = (ph) => pron.details.find((d) => d.name === 'ph:' + ph);
+  const [sel, setSel] = useState(null);
+  const list = Object.entries(PHONEMES[lang]).map(([ph, d]) => ({ ph, ...d, s: sc(ph) })).sort((a, b) => (a.s ? a.s.score : 101) - (b.s ? b.s.score : 101));
+  if (sel) {
+    const d = PHONEMES[lang][sel];
+    const pairs = PAIRS[lang].filter((p) => p.a === sel || p.b === sel);
+    const sents = c.pron.filter((p) => (p.focus || []).includes(sel));
+    const s = sc(sel);
+    return (
+      <>
+        <button class="btn ghost sm" onClick={() => setSel(null)}>← Fonemas</button>
+        <Card>
+          <div class="ph-big">/{sel}/</div>
+          <div class="center"><b>{d.name}</b></div>
+          {s && <Bar label="Tu nota" value={s.score} right={`${Math.round(s.score)} (${s.n})`} />}
+          <div class="theory"><div>{d.how}</div></div>
+          <h4>Ejemplos</h4>
+          <div class="row">{d.ex.map((w) => <Listen text={w} lang={lang} label={w} slow={false} />)}</div>
+          <div class="row">
+            {pairs.length > 0 && <button class="btn primary" onClick={() => start([{ kind: 'pair', title: 'Pares mínimos /' + sel + '/', items: pairs }], 'Práctica')}>Pares mínimos ({pairs.length})</button>}
+            {sents.length > 0 && <button class="btn" onClick={() => start([{ kind: 'pron', title: 'Frases con /' + sel + '/', items: shuffle(sents).slice(0, 5) }], 'Práctica')}>Frases ({sents.length})</button>}
+          </div>
+        </Card>
+      </>
+    );
+  }
+  return (
+    <Card>
+      <h3>Laboratorio de fonemas</h3>
+      <div class="hint">Ordenados de peor a mejor según tus grabaciones. Toca uno para ver cómo se articula y practicarlo.</div>
+      <div class="ph-grid">
+        {list.map((p) => (
+          <button class="ph-cell" onClick={() => setSel(p.ph)} style={{ borderColor: p.s ? scoreColorOf(p.s.score) : 'var(--line)' }}>
+            <b>/{p.ph}/</b>
+            <small>{p.s ? Math.round(p.s.score) : '—'}</small>
+          </button>
+        ))}
+      </div>
+    </Card>
   );
 }

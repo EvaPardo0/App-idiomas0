@@ -1,6 +1,6 @@
 // Construye la sesión diaria y el diagnóstico a partir de tus notas.
 import { getState } from './store.js';
-import { content, pick, shuffle } from './util.js';
+import { content, pick, shuffle, PAIRS } from './util.js';
 import { tree, LEVELS, weakPhonemes } from './scoring.js';
 import { isDue, isNew } from './srs.js';
 
@@ -69,9 +69,14 @@ export function buildSession(lang, minutes = 20) {
   const fl = targetLevels(br.flu);
   const flu = pick(c.fluency.filter((f) => fl.includes(f.lvl)).length ? c.fluency.filter((f) => fl.includes(f.lvl)) : c.fluency, 1);
 
+  // Un par mínimo con tus fonemas débiles (o uno al azar)
+  const pairPool = PAIRS[lang].filter((p) => weakPh.includes(p.a) || weakPh.includes(p.b));
+  const pair = pick(pairPool.length ? pairPool : PAIRS[lang], 1);
+
   return [
     { kind: 'vocab', title: 'Vocabulario', items: vocab, pool: c.vocab },
     { kind: 'gram', title: 'Gramática', items: gram },
+    { kind: 'pair', title: 'Pares mínimos', items: pair },
     { kind: 'pron', title: 'Pronunciación', items: pron },
     { kind: listen.kind, title: 'Comprensión auditiva', items: listen.items },
     { kind: 'flu', title: 'Fluidez', items: flu },

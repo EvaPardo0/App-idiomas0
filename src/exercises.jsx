@@ -7,6 +7,9 @@ import { hasAI, checkAnswer, evalSpeech, ipaFor } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
 import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
 import { fmt, scoreColor } from './scoring.js';
+import { xpOf } from './game.js';
+import { Theory } from './theory.jsx';
+import { sfx } from './sound.js';
 
 const Next = ({ onClick, label = 'Siguiente' }) => (
   <button class="btn primary wide" onClick={onClick}>{label} →</button>
@@ -14,7 +17,8 @@ const Next = ({ onClick, label = 'Siguiente' }) => (
 
 // ---------------- Vocabulario ----------------
 export function VocabItem({ lang, card, pool, diag, onNext }) {
-  const mode = diag ? 'ask' : isMature(card.id) ? 'type' : 'mc';
+  // Siempre directo a las opciones (con «No lo sé» disponible), también en el diagnóstico
+  const mode = !diag && isMature(card.id) ? 'type' : 'mc';
   const [stage, setStage] = useState(mode); // ask → mc | type → done
   const [ans, setAns] = useState('');
   const [res, setRes] = useState(null);
@@ -35,6 +39,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
     if (score < 80) logError({ lang, branch: 'vocab', sub: card.topic, text: card.t, fix: card.def, why: card.es });
     setRes({ score, how, secs });
     setStage('done');
+    sfx(score >= 95 ? 'great' : score >= 60 ? 'good' : 'bad');
   };
 
   return (
@@ -69,7 +74,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
               {opts.map((o) => (
                 <button class="opt" onClick={() => finish(o.id === card.id ? 100 : 0, 'opciones')}>{o.def}</button>
               ))}
-              {!diag && <button class="btn ghost sm" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>}
+              <button class="btn ghost sm" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>
             </div>
           )}
         </>
@@ -102,6 +107,7 @@ export function GramItem({ lang, item, diag, onNext }) {
     addAttempts([{ lang, branch: 'gram', sub: item.point, level: item.lvl, score, kind: diag ? 'diag' : 'gram', ref: item.id }]);
     if (score < 80) logError({ lang, branch: 'gram', sub: item.point, text: given, fix: item.type === 'mc' ? item.opts[item.a] : [].concat(item.a)[0], why: item.exp });
     setRes({ score, why });
+    sfx(score >= 95 ? 'great' : score >= 80 ? 'good' : 'bad');
   };
   const check = async () => {
     let s = matchScore(ans, item.a);
@@ -151,6 +157,7 @@ export function GramItem({ lang, item, diag, onNext }) {
           <div class="sol">{item.type === 'mc' ? item.opts[item.a] : [].concat(item.a).join('  ·  ')}</div>
           {res.why && <div class="hint">{res.why}</div>}
           <div class="exp">{item.exp}</div>
+          {res.score < 80 && <Theory lang={lang} point={item.point} compact />}
           <Next onClick={() => onNext({ score: res.score, label: item.point })} />
         </div>
       )}
@@ -256,6 +263,7 @@ export function PronItem({ lang, item, diag, onNext }) {
       if (res.empty) { setErr('No se ha detectado voz. Acércate al micro y vuelve a intentarlo.'); setBusy(false); return; }
       if (lang === 'fr') res = { ...res, words: labelFrench(res.words, ipa.current) };
       setR(res);
+      sfx(res.pron >= 90 ? 'great' : res.pron >= 75 ? 'good' : 'bad');
       setTries((t) => t + 1);
       // La primera lectura es la que cuenta para el nivel; los reintentos solo mejoran los fonemas
       if (tries === 0) { pronAttempts(lang, item, res, diag); setBest(res.pron); }
@@ -406,6 +414,7 @@ export function ListItem({ lang, item, diag, onNext }) {
     const score = (100 * ok) / item.qs.length;
     addAttempts([{ lang, branch: 'list', sub: 'Comprensión', level: item.lvl, score, kind: diag ? 'diag' : 'list', ref: item.id }]);
     setDone({ score, ok });
+    sfx(score >= 90 ? 'great' : score >= 60 ? 'good' : 'bad');
   };
   return (
     <Card>
@@ -448,6 +457,7 @@ export function DictItem({ lang, item, diag, onNext }) {
     const r = dictationScore(ans, item.text);
     addAttempts([{ lang, branch: 'list', sub: 'Dictado', level: item.lvl, score: r.score, kind: diag ? 'diag' : 'list', ref: item.id }]);
     setRes(r);
+    sfx(r.score >= 90 ? 'great' : r.score >= 70 ? 'good' : 'bad');
   };
   return (
     <Card>
@@ -472,29 +482,143 @@ export function DictItem({ lang, item, diag, onNext }) {
   );
 }
 
+// ---------------- Pares mínimos: discriminación auditiva + producción ----------------
+export function PairItem({ lang, item, diag, onNext }) {
+  const rounds = useMemo(() => shuffle([...item.pairs, ...item.pairs]).slice(0, 8).map((p) => ({ p, k: Math.random() < 0.5 ? 0 : 1 })), [item.id]);
+  const [r, setR] = useState(0);
+  const [pick, setPick] = useState(null);
+  const [ok, setOk] = useState(0);
+  const [stage, setStage] = useState('listen'); // listen → say → done
+  const [said, setSaid] = useState(null);
+  const [rec, setRec] = useState(null);
+  const [lvlm, setLvlm] = useState(0);
+  const [err, setErr] = useState('');
+  const [listenScore, setListenScore] = useState(null);
+  const cur = rounds[r];
+  const play = () => speak(cur.p[cur.k], lang, { rate: 0.9 });
+  useEffect(() => { if (stage === 'listen' && r === 0) setTimeout(play, 300); }, []);
+  const choose = (k) => {
+    if (pick != null) return;
+    setPick(k);
+    const good = k === cur.k;
+    sfx(good ? 'good' : 'bad');
+    if (good) setOk((o) => o + 1);
+  };
+  const nextRound = () => {
+    if (r + 1 >= rounds.length) {
+      const sc = (100 * ok) / rounds.length;
+      setListenScore(sc);
+      addAttempts([{ lang, branch: 'pron', sub: 'Pares mínimos (oído)', level: item.lvl, score: sc, kind: diag ? 'diag' : 'pron', ref: item.id }]);
+      setStage(hasAzure() ? 'say' : 'done');
+      return;
+    }
+    setR(r + 1); setPick(null);
+    setTimeout(() => speak(rounds[r + 1].p[rounds[r + 1].k], lang, { rate: 0.9 }), 150);
+  };
+  const ref = item.pairs.slice(0, 4).map((p) => p.join(' ')).join(', ');
+  const startRec = async () => {
+    setErr(''); setSaid(null);
+    try { setRec(await startAssessment({ lang, reference: ref.replace(/,/g, ''), onLevel: setLvlm })); } catch (e) { setErr(e.message); }
+  };
+  const stopRec = async () => {
+    const c = rec; setRec(null);
+    try {
+      const res = await c.stop();
+      if (res.empty) return setErr('No se ha detectado voz.');
+      setSaid(res);
+      const list = [{ lang, branch: 'pron', sub: 'Pares mínimos (voz)', level: item.lvl, score: res.pron, kind: diag ? 'diag' : 'pron', ref: item.id + '-say' }];
+      for (const ph of [item.a, item.b]) {
+        const v = [];
+        for (const w of res.words) for (const p of w.phonemes) if (p.ph === ph) v.push(p.acc);
+        if (v.length) list.push({ lang, branch: 'pron', sub: 'ph:' + ph, score: v.reduce((a, b) => a + b, 0) / v.length, detail: true });
+      }
+      addAttempts(list);
+      sfx(res.pron >= 85 ? 'great' : res.pron >= 70 ? 'good' : 'bad');
+    } catch (e) { setErr(e.message); }
+  };
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Pares mínimos /{item.a}/ – /{item.b}/</div>
+      <div class="hint">{item.tip}</div>
+      {stage === 'listen' && (
+        <>
+          <div class="q sm">¿Qué palabra oyes? ({r + 1}/{rounds.length})</div>
+          <button class="btn sm ghost" onClick={play}>▶ Repetir audio</button>
+          <div class="pair">
+            {[0, 1].map((k) => (
+              <button class={'opt big-opt' + (pick != null ? (k === cur.k ? ' right' : pick === k ? ' wrong' : '') : '')} onClick={() => choose(k)}>
+                {cur.p[k]}<small>/{k === 0 ? item.a : item.b}/</small>
+              </button>
+            ))}
+          </div>
+          {pick != null && (
+            <div class="row">
+              <Listen text={cur.p[0]} lang={lang} label={cur.p[0]} slow={false} />
+              <Listen text={cur.p[1]} lang={lang} label={cur.p[1]} slow={false} />
+              <button class="btn primary" onClick={nextRound}>Siguiente →</button>
+            </div>
+          )}
+        </>
+      )}
+      {stage !== 'listen' && (
+        <div class="result">
+          <div class="res-head"><span class="res-n" style={{ color: scoreColor(listenScore) }}>{Math.round(listenScore)}%</span><span class="res-why">oído · {ok}/{rounds.length}</span></div>
+        </div>
+      )}
+      {stage === 'say' && (
+        <>
+          <div class="q sm">Ahora dilo tú, despacio y marcando la diferencia:</div>
+          <div class="q big-q">{ref}</div>
+          <Listen text={ref} lang={lang} label="Modelo" />
+          <RecButton recording={!!rec} level={lvlm} onStart={startRec} onStop={stopRec} maxSecs={25} />
+          <Err msg={err} />
+          {said && <PronResult lang={lang} r={said} reference={ref} />}
+          <div class="row">
+            {said && <button class="btn ghost" onClick={startRec}>Repetir</button>}
+            <Next onClick={() => onNext({ score: said ? (listenScore + said.pron) / 2 : listenScore, label: '/' + item.a + '/–/' + item.b + '/' })} label={said ? 'Siguiente' : 'Saltar la parte oral'} />
+          </div>
+        </>
+      )}
+      {stage === 'done' && <Next onClick={() => onNext({ score: listenScore, label: 'pares' })} />}
+    </Card>
+  );
+}
+
 // ---------------- Bloque: una lista de ejercicios seguidos ----------------
 export function Block({ lang, kind, items, pool, diag, title, onDone }) {
   const [i, setI] = useState(0);
   const [scores, setScores] = useState([]);
+  const [combo, setCombo] = useState(0);
+  const [toast, setToast] = useState(null);
   useEffect(() => {
     if (!items.length) onDone([]);
   }, []);
   if (!items.length) return null;
   const it = items[i];
   const next = (r) => {
-    const s = r ? [...scores, r] : scores;
+    let s = scores;
+    if (r && r.score != null) {
+      const c = r.score >= 80 ? combo + 1 : 0;
+      const bonus = c >= 3 ? Math.min(c, 10) : 0; // bonus por racha de aciertos
+      const xp = xpOf(r.score, it.lvl) + bonus;
+      s = [...scores, { ...r, xp, combo: c }];
+      setCombo(c);
+      setToast({ xp, c, k: Date.now() });
+      setTimeout(() => setToast((t) => (t && Date.now() - t.k > 1500 ? null : t)), 1700);
+    }
     setScores(s);
     if (i + 1 >= items.length) onDone(s);
     else setI(i + 1);
   };
-  const Comp = { vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem }[kind];
+  const Comp = { vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
   return (
     <div>
       <div class="block-h">
         <span>{title}</span>
-        <span>{i + 1}/{items.length}</span>
+        <span>{combo >= 2 && <b class="combo">racha ×{combo}</b>} {i + 1}/{items.length}</span>
       </div>
       <Progress i={i} n={items.length} />
+      {toast && <div class="toast" key={toast.k}>+{toast.xp} XP{toast.c >= 3 ? ` · racha ×${toast.c}` : ''}</div>}
       <Comp key={kind + (it.id || i)} lang={lang} {...{ card: it, item: it }} pool={pool} diag={diag} onNext={next} />
     </div>
   );

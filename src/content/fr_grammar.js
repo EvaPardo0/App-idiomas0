@@ -109,3 +109,19 @@ export const FR_GRAMMAR = {
     ['C1', 'fix', 'J’ai acheté des belles pommes.', ['J’ai acheté de belles pommes.'], 'Registro cuidado: «des» → «de» delante de adjetivo plural.'],
   ],
 };
+
+// Reformulación nivel C2. Respuesta = lo que va en el hueco.
+FR_GRAMMAR['Reformulation (C2)'] = [
+  ['C2', 'fill', 'Même s’il est riche, il n’est pas heureux. (TOUT)\n___, il n’est pas heureux.', ['Tout riche qu’il est', 'Tout riche qu’il soit'], '«Tout + adjetivo + que» concesivo (indicativo o subjuntivo).'],
+  ['C2', 'fill', 'Les prix ont fortement augmenté. (AUGMENTATION)\nOn a constaté une forte ___ prix.', ['augmentation des'], 'Nominalización: augmenter → l’augmentation de.'],
+  ['C2', 'fill', 'Il pleuvait, donc le match a été annulé. (RAISON)\nLe match a été annulé ___ la pluie.', ['en raison de', 'à cause de'], 'Causa + sustantivo.'],
+  ['C2', 'fill', 'Bien qu’il ait beaucoup travaillé, il a échoué. (MALGRÉ)\n___ son travail acharné, il a échoué.', ['Malgré'], 'Concesión + sustantivo.'],
+  ['C2', 'fill', 'Si tu ne m’avais pas aidée, j’aurais abandonné. (SANS)\n___, j’aurais abandonné.', ['Sans ton aide', 'Sans toi'], '«Sans + nombre» sustituye a la hipótesis.'],
+  ['C2', 'fill', 'Il est parti et il n’a rien dit. (SANS)\nIl est parti ___ rien.', ['sans rien dire', 'sans dire'], '«Sans + infinitivo».'],
+  ['C2', 'fill', 'Je viendrai seulement si tu conduis. (CONDITION)\nJe viendrai à ___ conduises.', ['condition que tu'], '«À condition que» + subjuntivo.'],
+  ['C2', 'fill', 'Peu importe ce que tu dis, je ne changerai pas d’avis. (QUOI)\n___ , je ne changerai pas d’avis.', ['Quoi que tu dises'], '«Quoi que» + subjuntivo.'],
+  ['C2', 'fill', 'On dit que le ministre va démissionner. (CONDITIONNEL)\nLe ministre ___ démissionner.', ['devrait', 'serait sur le point de'], 'Condicional de información no confirmada.'],
+  ['C2', 'fill', 'Dès qu’il a terminé, il est parti. (APRÈS)\n___ terminé, il est parti.', ['Après avoir'], '«Après avoir / être + participio» (mismo sujeto).'],
+  ['C2', 'fill', 'Il travaille dur pour réussir. (AFIN)\nIl travaille dur ___ réussir.', ['afin de'], 'Finalidad con el mismo sujeto.'],
+  ['C2', 'fill', 'Il est malade, c’est pourquoi il est absent. (ÉTANT)\n___ malade, il est absent.', ['Étant'], 'Participio presente de causa.'],
+];

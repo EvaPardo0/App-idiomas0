@@ -2,11 +2,29 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { fmt, scoreColor } from './scoring.js';
 import { speak } from './speech.js';
 
+export function useCount(value, ms = 700) {
+  const [v, setV] = useState(value == null ? null : 0);
+  useEffect(() => {
+    if (value == null) return setV(null);
+    const t0 = performance.now();
+    let raf;
+    const step = (t) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setV(value * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return v;
+}
+
 export function Big({ value, label, sub }) {
+  const v = useCount(value);
   return (
     <div class="big">
       <div class="big-n" style={{ color: scoreColor(value) }}>
-        {fmt(value)}
+        {fmt(v)}
         {value != null && <span class="pct">%</span>}
       </div>
       {label && <div class="big-l">{label}</div>}
@@ -108,5 +126,19 @@ export function Spark({ values, w = 280, h = 48 }) {
       <polyline points={pts.map((p) => p.join(',')).join(' ')} fill="none" stroke="var(--acc)" stroke-width="2" />
       <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="3" fill="var(--acc)" />
     </svg>
+  );
+}
+
+export function Ring({ value, max, size = 64, stroke = 7, label }) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const k = Math.min(1, (value || 0) / max);
+  return (
+    <div class="ring" style={{ width: size + 'px', height: size + 'px' }}>
+      <svg width={size} height={size}>
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="var(--line)" stroke-width={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} stroke={k >= 1 ? 'var(--g)' : 'var(--acc2)'} stroke-width={stroke} fill="none" stroke-linecap="round" stroke-dasharray={c} stroke-dashoffset={c * (1 - k)} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dashoffset .6s' }} />
+      </svg>
+      <div class="ring-l">{label}</div>
+    </div>
   );
 }

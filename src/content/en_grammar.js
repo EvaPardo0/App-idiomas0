@@ -108,3 +108,29 @@ export const EN_GRAMMAR = {
     ['C2', 'mc', "Talented ___ she is, she lacks discipline.", ['as', 'so', 'though', 'Both "as" and "though"'], 3, '«Adjetivo + as/though + sujeto + verbo» = por muy … que.'],
   ],
 };
+
+// Transformaciones tipo Cambridge C2 (parte 4). Respuesta = lo que va en el hueco.
+EN_GRAMMAR['Transformaciones (C2)'] = [
+  ['C2', 'fill', 'They say the company is losing money. (SAID)\nThe company ___ money.', ['is said to be losing'], 'Pasiva de reporte: be said to + infinitivo continuo.'],
+  ['C2', 'fill', 'I had only just arrived when the phone rang. (SOONER)\nNo ___ the phone rang.', ['sooner had I arrived than'], 'No sooner + inversión + than.'],
+  ['C2', 'fill', 'She was about to cry. (VERGE)\nShe was ___ tears.', ['on the verge of'], '«On the verge of» = a punto de.'],
+  ['C2', 'fill', 'I didn’t realise how serious it was until I read the report. (DID)\nOnly when I read the report ___ how serious it was.', ['did I realise', 'did i realize'], 'Only when + oración + inversión en la principal.'],
+  ['C2', 'fill', 'It was wrong of you to tell him. (SHOULD)\nYou ___ him.', ["shouldn't have told", 'should not have told'], 'Reproche: should(n’t) have + participio.'],
+  ['C2', 'fill', 'I’m sure he didn’t mean to offend you. (CAN’T)\nHe ___ to offend you.', ["can't have meant", 'cannot have meant'], 'Deducción negativa pasada.'],
+  ['C2', 'fill', 'We were unable to continue because of the storm. (PREVENTED)\nThe storm ___ continuing.', ['prevented us from'], 'Prevent someone from + -ing.'],
+  ['C2', 'fill', 'He has no intention of apologising. (INTEND)\nHe ___ apologise.', ["doesn't intend to", 'does not intend to'], 'Intend to + infinitivo.'],
+  ['C2', 'fill', 'If you hadn’t helped me, I would have failed. (BEEN)\nHad it ___ your help, I would have failed.', ['not been for'], 'Had it not been for = de no haber sido por.'],
+  ['C2', 'fill', 'It’s a shame I didn’t study harder. (WISH)\nI ___ harder.', ['wish I had studied', "wish I'd studied"], 'Wish + past perfect.'],
+  ['C2', 'fill', 'People expect the minister to resign. (EXPECTED)\nThe minister ___ resign.', ['is expected to'], 'Pasiva de reporte.'],
+  ['C2', 'fill', 'She finally accepted that she had lost. (TERMS)\nShe finally ___ her defeat.', ['came to terms with'], 'Come to terms with = asumir.'],
+  ['C2', 'fill', 'You should consider his age. (ACCOUNT)\nYou should ___ his age.', ['take into account', 'take account of'], 'Take into account / take account of.'],
+  ['C2', 'fill', 'The match was postponed because of the rain. (OWING)\nThe match was postponed ___ the rain.', ['owing to'], 'Owing to + sustantivo = debido a.'],
+  ['C2', 'fill', 'I’d prefer you not to smoke here. (RATHER)\nI’d ___ smoke here.', ["rather you didn't", 'rather you did not'], 'Would rather + sujeto + pasado.'],
+  ['C2', 'fill', 'It doesn’t matter how hard you try; you won’t convince her. (HOWEVER)\n___ try, you won’t convince her.', ['However hard you'], 'However + adverbio + sujeto + verbo.'],
+  ['C2', 'fill', 'They made him wait for hours. (MADE)\nHe ___ for hours.', ['was made to wait'], 'En pasiva, make recupera el «to».'],
+  ['C2', 'fill', 'Everyone was surprised by her decision. (CAME)\nHer decision ___ to everyone.', ['came as a surprise'], 'Come as a surprise to someone.'],
+  ['C2', 'fill', 'I find it hard to get used to the cold. (DIFFICULTY)\nI ___ used to the cold.', ['have difficulty getting', 'have difficulty in getting'], 'Have difficulty (in) + -ing.'],
+  ['C2', 'fill', 'It’s possible that the parcel was delivered to the wrong address. (MAY)\nThe parcel ___ to the wrong address.', ['may have been delivered'], 'Modal + pasiva perfecta.'],
+  ['C2', 'fill', 'Nobody told me about the change. (INFORMED)\nAt no point ___ about the change.', ['was I informed'], 'At no point + inversión + pasiva.'],
+  ['C2', 'fill', 'She didn’t take any notice of my advice. (NOTICE)\nShe paid ___ my advice.', ['no notice of', 'no attention to'], 'Pay no notice/attention to.'],
+];

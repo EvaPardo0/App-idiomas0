@@ -2,7 +2,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { useStore, getState, update } from '../store.js';
 import { tree, fmt, scoreColor, PASS, MIN_N } from '../scoring.js';
-import { Big, Bar, Card, Level, Spark } from '../ui.jsx';
+import { Big, Bar, Card, Level, Spark, Ring } from '../ui.jsx';
+import { stats, milestoneState } from '../game.js';
 import { today, LANG_NAME } from '../util.js';
 import { isDue } from '../srs.js';
 import { content } from '../util.js';
@@ -64,8 +65,24 @@ export function Home({ lang, go }) {
   const due = content(lang).vocab.filter((v) => isDue(v.id)).length;
   useEffect(() => snapshot(lang), [lang]);
   const todayN = st.attempts.filter((a) => a.lang === lang && !a.detail && new Date(a.ts).toISOString().slice(0, 10) === today()).length;
+  const g = stats();
+  const maxW = Math.max(g.goal, ...g.week.map((w) => w.xp));
   return (
     <div>
+      <div class="stats">
+        <Ring value={g.today} max={g.goal} label={<><b>{g.today}</b><small>/{g.goal}</small></>} />
+        <div class="stat"><b>{g.streak}</b><small>días de racha</small></div>
+        <div class="stat lvlbox">
+          <b>Nv. {g.level.lvl}</b>
+          <div class="bar-track"><div class="bar-fill" style={{ width: (100 * g.level.into) / g.level.need + '%', background: 'var(--acc2)' }} /></div>
+          <small>{g.level.into}/{g.level.need} XP</small>
+        </div>
+        <div class="week">
+          {g.week.map((w) => (
+            <div class="wk"><div class="wk-b" style={{ height: Math.max(3, (34 * w.xp) / maxW) + 'px', background: w.xp >= g.goal ? 'var(--g)' : 'var(--acc2)' }} /><small>{w.d}</small></div>
+          ))}
+        </div>
+      </div>
       {(!hasAzure() || !hasAI()) && (
         <Card class="warn">
           <b>Configura las claves gratuitas</b>
@@ -96,6 +113,13 @@ export function Home({ lang, go }) {
         <h3>Ramas</h3>
         {t.branches.map((b) => <Branch b={b} />)}
         <div class="hint">Un nivel se da por conseguido cuando mantienes ≥{PASS} en ejercicios de ese nivel (mínimo {MIN_N} intentos). Las notas pesan más lo reciente.</div>
+      </Card>
+      <Card>
+        <h3>Hitos</h3>
+        {milestoneState(g).map((m) => (
+          <Bar small label={`${m.label} · ${m.done}/${m.total}`} value={m.next ? (100 * m.v) / m.next : 100} right={m.next ? `${m.v} / ${m.next}` : `${m.v} ✓`} />
+        ))}
+        <div class="hint">XP: nota/10 por ejercicio, +2 si sacas ≥80 y +5 si sacas ≥90, multiplicado por nivel (B2 ×1,2 · C1 ×1,5 · C2 ×2). Las rachas de aciertos suman bonus. La racha diaria cuenta los días en que llegas a {g.goal} XP.</div>
       </Card>
       {st.diag[lang] && <button class="btn ghost wide" onClick={() => go('diag')}>Repetir diagnóstico</button>}
     </div>

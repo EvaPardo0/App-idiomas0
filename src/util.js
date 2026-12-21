@@ -1,5 +1,9 @@
-import EN, { PHONEMES as PH_EN } from './content/en.js';
-import FR, { PHONEMES as PH_FR } from './content/fr.js';
+import EN, { PHONEMES as PH_EN, THEORY as TH_EN, POINT_MAP as PM_EN } from './content/en.js';
+import FR, { PHONEMES as PH_FR, THEORY as TH_FR, POINT_MAP as PM_FR } from './content/fr.js';
+import { PAIRS as PAIRS_RAW } from './content/pairs.js';
+export const PAIRS = Object.fromEntries(Object.entries(PAIRS_RAW).map(([l, list]) => [l, list.map(([a, b, lvl, pairs, tip], i) => ({ id: l + '-pair' + i, a, b, lvl, pairs, tip }))]));
+export const THEORY = { en: TH_EN, fr: TH_FR };
+export const POINT_MAP = { en: PM_EN, fr: PM_FR };
 import { getState } from './store.js';
 
 const BASE = { en: EN, fr: FR };

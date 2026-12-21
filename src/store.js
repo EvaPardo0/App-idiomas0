@@ -7,6 +7,8 @@ const empty = () => ({
   settings: {
     lang: 'en',
     minutes: 20,
+    dailyGoal: 150,
+    sound: true,
     azureKey: '',
     azureRegion: 'westeurope',
     provider: 'gemini',
@@ -41,6 +43,16 @@ function load() {
 }
 
 let state = load();
+// Migración: nombres de categorías gramaticales unificados
+import('./util.js').then(({ POINT_MAP }) => {
+  let changed = false;
+  const attempts = state.attempts.map((a) => {
+    const m = a.branch === 'gram' && POINT_MAP[a.lang] && POINT_MAP[a.lang][a.sub];
+    if (m) { changed = true; return { ...a, sub: m }; }
+    return a;
+  });
+  if (changed) update({ attempts });
+});
 const subs = new Set();
 
 export const getState = () => state;

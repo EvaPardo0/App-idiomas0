@@ -20,7 +20,10 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
   const [res, setRes] = useState(null);
   const t0 = useRef(Date.now());
   const opts = useMemo(() => {
-    const others = shuffle(pool.filter((c) => c.id !== card.id && c.def !== card.def)).slice(0, 3);
+    // Distractores del mismo tipo (y nivel) para que no se adivine por descarte
+    const cand = pool.filter((c) => c.id !== card.id && c.def !== card.def);
+    const same = shuffle(cand.filter((c) => c.topic === card.topic && c.lvl === card.lvl));
+    const others = [...same, ...shuffle(cand.filter((c) => c.topic === card.topic)), ...shuffle(cand)].filter((c, i, a) => a.findIndex((x) => x.id === c.id) === i).slice(0, 3);
     return shuffle([card, ...others]);
   }, [card.id]);
 

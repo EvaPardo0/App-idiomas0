@@ -1,3 +1,6 @@
+import { EN_GENERAL } from './en_general.js';
+import { EN_GRAMMAR } from './en_grammar.js';
+import { EN_PRON, EN_LISTEN, EN_FLU } from './en_extra.js';
 // Contenido base de inglés (americano). Todo va etiquetado por nivel para poder estimar el CEFR.
 // Vocabulario: [término, categoría, definición, español, ejemplo, nivel, tema]
 const V = [
@@ -211,6 +214,22 @@ export const PHONEMES = {
   'k': { name: '/k/ cat', how: 'Aspirada al principio de sílaba tónica: suelta un poco de aire.', ex: ['cat', 'consider', 'architecture'] },
   'f': { name: '/f/ rough', how: 'Igual que en español; ojo con «gh» final que suena /f/: rough, enough.', ex: ['rough', 'enough', 'fix'] },
 };
+
+const GEN = EN_GENERAL;
+const GRAM = EN_GRAMMAR;
+const seen = new Set(V.map((v) => v[0].toLowerCase()));
+for (const [lvl, cats] of Object.entries(GEN))
+  for (const [topic, list] of Object.entries(cats))
+    for (const [t, pos, def, es, ex] of list) {
+      if (seen.has(t.toLowerCase())) continue;
+      seen.add(t.toLowerCase());
+      V.push([t, pos, def, es, ex, lvl, topic]);
+    }
+for (const [point, list] of Object.entries(GRAM))
+  for (const [lvl, type, q, opts, a, exp] of list) G.push(type === 'mc' ? { lvl, point, type, q, opts, a, exp } : { lvl, point, type, q, a: opts, exp: a });
+for (const [lvl, text, focus] of EN_PRON) P.push({ lvl, text, focus });
+for (const [lvl, rate, text, qs] of EN_LISTEN) L.push({ lvl, rate, text, qs: qs.map(([q, opts, a]) => ({ q, opts, a })) });
+for (const [lvl, q] of EN_FLU) F.push({ lvl, q });
 
 let i = 0;
 export default {

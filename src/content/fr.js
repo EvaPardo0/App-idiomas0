@@ -1,3 +1,6 @@
+import { FR_GENERAL } from './fr_general.js';
+import { FR_GRAMMAR } from './fr_grammar.js';
+import { FR_PRON, FR_LISTEN, FR_FLU } from './fr_extra.js';
 // Contenido base de francés (de Francia). Etiquetado por nivel.
 const V = [
   // B1
@@ -191,6 +194,22 @@ export const PHONEMES = {
   'ɲ': { name: '/ɲ/ montagne', how: 'Como la «ñ» española.', ex: ['montagne', 'ingénieur', 'gagner'] },
   'l': { name: '/l/ lent', how: 'L clara siempre, con la punta de la lengua en los dientes.', ex: ['lent', 'livraison', 'salle'] },
 };
+
+const GEN = FR_GENERAL;
+const GRAM = FR_GRAMMAR;
+const seen = new Set(V.map((v) => v[0].toLowerCase()));
+for (const [lvl, cats] of Object.entries(GEN))
+  for (const [topic, list] of Object.entries(cats))
+    for (const [t, pos, def, es, ex] of list) {
+      if (seen.has(t.toLowerCase())) continue;
+      seen.add(t.toLowerCase());
+      V.push([t, pos, def, es, ex, lvl, topic]);
+    }
+for (const [point, list] of Object.entries(GRAM))
+  for (const [lvl, type, q, opts, a, exp] of list) G.push(type === 'mc' ? { lvl, point, type, q, opts, a, exp } : { lvl, point, type, q, a: opts, exp: a });
+for (const [lvl, text, focus] of FR_PRON) P.push({ lvl, text, focus });
+for (const [lvl, rate, text, qs] of FR_LISTEN) L.push({ lvl, rate, text, qs: qs.map(([q, opts, a]) => ({ q, opts, a })) });
+for (const [lvl, q] of FR_FLU) F.push({ lvl, q });
 
 let i = 0;
 export default {

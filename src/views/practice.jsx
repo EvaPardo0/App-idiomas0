@@ -5,7 +5,7 @@ import { content, pick, shuffle } from '../util.js';
 import { dictItems } from '../plan.js';
 import { LEVELS, tree } from '../scoring.js';
 import { hasAI, genCards, genGrammar } from '../ai.js';
-import { Card, Err, Level } from '../ui.jsx';
+import { Card, Err, Level, Listen } from '../ui.jsx';
 
 const MODS = [
   ['vocab', 'Vocabulario', 'Tarjetas con repetición espaciada'],
@@ -34,6 +34,7 @@ export function Practice({ lang, start }) {
     <div>
       <div class="tabs">
         <button class={tab === 'mods' ? 'on' : ''} onClick={() => setTab('mods')}>Módulos</button>
+        <button class={tab === 'bank' ? 'on' : ''} onClick={() => setTab('bank')}>Banco</button>
         <button class={tab === 'vocab' ? 'on' : ''} onClick={() => setTab('vocab')}>Mi vocabulario</button>
         <button class={tab === 'gram' ? 'on' : ''} onClick={() => setTab('gram')}>Puntos flojos</button>
         <button class={tab === 'err' ? 'on' : ''} onClick={() => setTab('err')}>Errores</button>
@@ -54,6 +55,7 @@ export function Practice({ lang, start }) {
           ))}
         </>
       )}
+      {tab === 'bank' && <Bank lang={lang} st={st} start={start} />}
       {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
       {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
       {tab === 'err' && <Errors lang={lang} st={st} />}
@@ -165,5 +167,66 @@ function Errors({ lang, st }) {
         </div>
       ))}
     </Card>
+  );
+}
+
+function status(st, id) {
+  const s = st.srs[id];
+  if (!s) return ['nueva', 'var(--mute)'];
+  if (s.ivl >= 21) return ['dominada', 'var(--g)'];
+  if (s.ivl >= 3) return ['aprendiendo', 'var(--g2)'];
+  return ['repasar', 'var(--y)'];
+}
+
+function Bank({ lang, st, start }) {
+  const c = content(lang);
+  const [lvl, setLvl] = useState('C1');
+  const [cat, setCat] = useState('');
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(null);
+  const [limit, setLimit] = useState(60);
+  const cats = [...new Set(c.vocab.map((v) => v.topic))];
+  const ql = q.trim().toLowerCase();
+  const list = c.vocab.filter((v) => (!lvl || v.lvl === lvl) && (!cat || v.topic === cat) && (!ql || (v.t + ' ' + v.es + ' ' + v.def).toLowerCase().includes(ql)));
+  const known = list.filter((v) => st.srs[v.id] && st.srs[v.id].ivl >= 21).length;
+  return (
+    <>
+      <div class="chips">
+        <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
+        {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
+      </div>
+      <div class="chips">
+        <button class={!cat ? 'on' : ''} onClick={() => setCat('')}>Todas</button>
+        {cats.map((t) => <button class={cat === t ? 'on' : ''} onClick={() => setCat(t)}>{t}</button>)}
+      </div>
+      <input class="inp" placeholder="Buscar (inglés, francés o español)" value={q} onInput={(e) => setQ(e.target.value)} />
+      <Card>
+        <div class="row" style={{ marginTop: 0, justifyContent: 'space-between' }}>
+          <span><b>{list.length}</b> entradas · {known} dominadas</span>
+          {list.length > 0 && <button class="btn primary sm" onClick={() => start([{ kind: 'vocab', title: (cat || 'Vocabulario') + (lvl ? ' ' + lvl : ''), items: shuffle(list).slice(0, 20), pool: c.vocab }], 'Práctica')}>Practicar 20</button>}
+        </div>
+        {list.slice(0, limit).map((v) => {
+          const [sl, sc] = status(st, v.id);
+          return (
+            <div class="bank-row" onClick={() => setOpen(open === v.id ? null : v.id)}>
+              <div class="bank-top">
+                <b>{v.t}</b>
+                <span class="hint" style={{ margin: 0 }}>{v.es}</span>
+                <span class="bank-st" style={{ color: sc }}>{sl}</span>
+              </div>
+              {open === v.id && (
+                <div class="bank-body" onClick={(e) => e.stopPropagation()}>
+                  <div class="meta"><Level name={v.lvl} /> {v.topic} · {v.pos}</div>
+                  <div>{v.def}</div>
+                  <div class="ex">{v.ex}</div>
+                  <Listen text={v.t} lang={lang} label="Término" slow={false} /> <Listen text={v.ex} lang={lang} label="Frase" />
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {list.length > limit && <button class="btn ghost wide" onClick={() => setLimit(limit + 100)}>Ver más ({list.length - limit})</button>}
+      </Card>
+    </>
   );
 }

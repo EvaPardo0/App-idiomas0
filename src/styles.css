@@ -123,3 +123,9 @@ h5 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spac
 .vrow .row { margin: 0; flex-wrap: nowrap; }
 .spark { display: block; margin: 12px 0 0; }
 .lq { margin-top: 6px; }
+.bank-row { padding: 9px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.bank-top { display: flex; align-items: baseline; gap: 8px; }
+.bank-top b { flex: none; }
+.bank-top .hint { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bank-st { font-size: 11px; font-weight: 600; flex: none; }
+.bank-body { padding: 8px 0 2px; }

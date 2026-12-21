@@ -34,7 +34,7 @@ function Branch({ b }) {
       </div>
       <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
       <div class="next">
-        {b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} puntos para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios
+        {b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios
       </div>
       {open && (
         <div class="branch-body">
@@ -64,24 +64,8 @@ export function Home({ lang, go }) {
   const due = content(lang).vocab.filter((v) => isDue(v.id)).length;
   useEffect(() => snapshot(lang), [lang]);
   const todayN = st.attempts.filter((a) => a.lang === lang && !a.detail && new Date(a.ts).toISOString().slice(0, 10) === today()).length;
-  const g = stats();
-  const maxW = Math.max(g.goal, ...g.week.map((w) => w.xp));
   return (
     <div>
-      <div class="stats">
-        <Ring value={g.today} max={g.goal} label={<><b>{g.today}</b><small>/{g.goal}</small></>} />
-        <div class="stat"><b>{g.streak}</b><small>días de racha</small></div>
-        <div class="stat lvlbox">
-          <b>Nv. {g.level.lvl}</b>
-          <div class="bar-track"><div class="bar-fill" style={{ width: (100 * g.level.into) / g.level.need + '%', background: 'var(--acc2)' }} /></div>
-          <small>{g.level.into}/{g.level.need} XP</small>
-        </div>
-        <div class="week">
-          {g.week.map((w) => (
-            <div class="wk"><div class="wk-b" style={{ height: Math.max(3, (34 * w.xp) / maxW) + 'px', background: w.xp >= g.goal ? 'var(--g)' : 'var(--acc2)' }} /><small>{w.d}</small></div>
-          ))}
-        </div>
-      </div>
       {(!hasAzure() || !hasAI()) && (
         <Card class="warn">
           <b>Configura las claves gratuitas</b>
@@ -91,7 +75,7 @@ export function Home({ lang, go }) {
       )}
       <Card>
         <div class="home-top">
-          <Big value={t.global} label={LANG_NAME[lang]} sub={t.global == null ? null : t.next ? `${Math.ceil(t.next.gap)} puntos para ${t.next.name}` : 'Nivel máximo'} />
+          <Big value={t.global} label={LANG_NAME[lang]} sub={t.global == null ? null : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'} />
           <div class="home-lvl">
             <div class="hint">Nivel</div>
             <div class="cefr">{t.global == null ? '—' : t.level}</div>
@@ -114,22 +98,15 @@ export function Home({ lang, go }) {
         <div class="scale">{BANDS.map(([n, v], i) => <span><b>{n}</b> {i === 0 ? '<50' : v + (BANDS[i + 1] ? '–' + (BANDS[i + 1][1] - 1) : '+')}</span>)}</div>
         <div class="hint">La nota de cada habilidad es directamente tu nivel. En vocabulario, gramática, comprensión y escritura se calcula según la dificultad de cada ejercicio: acertar uno C2 sube mucho y fallar uno B1 baja mucho. La nota del idioma es la media de las habilidades que ya has practicado.</div>
       </Card>
-      <Immersion lang={lang} g={g} />
-      <Card>
-        <h3>Hitos</h3>
-        {milestoneState(g).map((m) => (
-          <Bar small label={`${m.label} · ${m.done}/${m.total}`} value={m.next ? (100 * m.v) / m.next : 100} right={m.next ? `${m.v} / ${m.next}` : `${m.v} ✓`} />
-        ))}
-        <div class="hint">XP: nota/10 por ejercicio, +2 si sacas ≥80 y +5 si sacas ≥90, multiplicado por nivel (B2 ×1,2 · C1 ×1,5 · C2 ×2). Las rachas de aciertos suman bonus. La racha diaria cuenta los días en que llegas a {g.goal} XP.</div>
-      </Card>
       {st.diag[lang] && <button class="btn ghost wide" onClick={() => go('diag')}>Repetir diagnóstico</button>}
     </div>
   );
 }
 
 const IMM_TYPES = ['Podcast / radio', 'Serie / película', 'Lectura', 'Conversación real', 'Vídeo / YouTube', 'Clase'];
-function Immersion({ lang, g }) {
+export function Immersion({ g }) {
   const st = useStore();
+  const [lang, setLang] = useState(st.settings.lang);
   const [type, setType] = useState(IMM_TYPES[0]);
   const add = (min) => update((s) => ({ immersion: [...(s.immersion || []), { id: uid(), ts: Date.now(), lang, min, type }] }));
   const recent = (st.immersion || []).filter((x) => x.lang === lang).slice(-4).reverse();
@@ -137,7 +114,8 @@ function Immersion({ lang, g }) {
     <Card>
       <h3>Inmersión</h3>
       <div class="hint">Apunta lo que escuchas, lees o hablas fuera de la app. Suma 1 XP por minuto (máx. 90 al día). Esta semana: <b>{g.immWeek} min</b>.</div>
-      <div class="chips" style={{ marginTop: '8px' }}>{IMM_TYPES.map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
+      <div class="chips" style={{ marginTop: '8px' }}>{['en', 'fr'].map((l) => <button class={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}</div>
+      <div class="chips">{IMM_TYPES.map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
       <div class="row" style={{ marginTop: '0' }}>{[10, 20, 30, 45, 60].map((m) => <button class="btn sm" onClick={() => add(m)}>+{m} min</button>)}</div>
       {recent.map((x) => <div class="hint">{new Date(x.ts).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {x.type} · {x.min} min</div>)}
     </Card>

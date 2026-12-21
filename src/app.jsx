@@ -4,6 +4,7 @@ import { Home } from './views/home.jsx';
 import { Run } from './views/run.jsx';
 import { Practice } from './views/practice.jsx';
 import { Settings } from './views/settings.jsx';
+import { Profile } from './views/profile.jsx';
 import { buildSession, buildDiagnostic } from './plan.js';
 import { stats } from './game.js';
 
@@ -31,20 +32,21 @@ export function App() {
   return (
     <div class="app">
       <header>
-        <div class="brand"><span>Idiomas</span><small>Nv. {stats().level.lvl} · {stats().total} XP</small></div>
-        <div class="seg">
+        <div class="brand"><span>Idiomas</span><small onClick={() => setView('profile')}>{stats().streak} días · Nv. {stats().level.lvl}</small></div>
+        {(view === 'home' || view === 'practice') && <div class="seg">
           {['en', 'fr'].map((l) => (
             <button class={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{l === 'en' ? 'Inglés · US' : 'Francés · FR'}</button>
           ))}
-        </div>
+        </div>}
       </header>
       <main>
         {view === 'home' && <Home lang={lang} go={go} />}
         {view === 'practice' && <Practice lang={lang} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
         {view === 'settings' && <Settings />}
+        {view === 'profile' && <Profile openLang={(l) => { setSettings({ lang: l }); setView('home'); }} />}
       </main>
       <nav>
-        {[['home', 'Notas'], ['practice', 'Practicar'], ['settings', 'Ajustes']].map(([v, n]) => (
+        {[['home', 'Idioma'], ['practice', 'Practicar'], ['profile', 'Perfil'], ['settings', 'Ajustes']].map(([v, n]) => (
           <button class={view === v ? 'on' : ''} onClick={() => setView(v)}>{n}</button>
         ))}
       </nav>

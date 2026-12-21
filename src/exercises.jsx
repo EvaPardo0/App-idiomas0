@@ -60,11 +60,12 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
 
   const finish = (score, how) => {
     const secs = (Date.now() - t0.current) / 1000;
-    if (score === 100 && secs > 12) score = 90; // has tardado: lo sabes, pero no con soltura
+    const slow = score === 100 && secs > 12;
+    if (slow) score = 90; // has tardado: lo sabes, pero no con soltura
     addAttempts([{ lang, branch: 'vocab', sub: card.topic, level: card.lvl, score, kind: diag ? 'diag' : 'vocab', ref: card.id }]);
     review(card.id, score);
     if (score < 80) logError({ lang, branch: 'vocab', sub: card.topic, text: card.t, fix: card.def, why: card.es });
-    setRes({ score, how, secs });
+    setRes({ score, how, secs, slow });
     setStage('done');
     sfx(score >= 95 ? 'great' : score >= 60 ? 'good' : 'bad');
   };
@@ -123,7 +124,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
         <div class="result">
           <div class="res-head">
             <span class="res-n" style={{ color: scoreColor(res.score) }}>{res.score}%</span>
-            <span class="res-why">{res.score === 100 ? 'Correcto' : res.score >= 60 ? 'Casi: revisa la ortografía' : 'Fallo'} · {res.secs.toFixed(1)} s</span>
+            <span class="res-why">{res.slow ? `Correcto, pero lento (${res.secs.toFixed(0)} s). Contesta en menos de 12 s para el 100%` : res.score === 100 ? `Correcto · ${res.secs.toFixed(1)} s` : res.score >= 60 && res.how === 'escrito' ? 'Casi: revisa la ortografía' : res.score >= 60 ? 'Aceptable' : 'Incorrecto'}</span>
           </div>
           <div class="term sm">{card.t}</div>
           <div>{card.def}</div>

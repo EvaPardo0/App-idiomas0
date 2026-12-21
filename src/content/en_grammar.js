@@ -134,3 +134,65 @@ EN_GRAMMAR['Transformaciones (C2)'] = [
   ['C2', 'fill', 'Nobody told me about the change. (INFORMED)\nAt no point ___ about the change.', ['was I informed'], 'At no point + inversión + pasiva.'],
   ['C2', 'fill', 'She didn’t take any notice of my advice. (NOTICE)\nShe paid ___ my advice.', ['no notice of', 'no attention to'], 'Pay no notice/attention to.'],
 ];
+
+// Ampliación C1–C2
+const MORE_EN = {
+  'Tiempos verbales: presente y perfecto': [
+    ['C1', 'mc', "I ___ to reach her all morning, but she isn't answering.", ['tried', 'have tried', 'have been trying', 'am trying'], 2, 'Actividad repetida hasta ahora con frustración: present perfect continuous.'],
+    ['C2', 'mc', "By the end of the year, she ___ for the company for a decade.", ['will work', 'will have been working', 'will be working', 'has worked'], 1, 'Future perfect continuous: duración hasta un punto futuro.'],
+    ['C2', 'fix', "This is the best film I ever saw.", ["This is the best film I've ever seen.", 'This is the best film I have ever seen.'], 'Superlativo + ever → present perfect.'],
+  ],
+  'Tiempos verbales: pasado narrativo': [
+    ['C1', 'mc', "No sooner ___ the house than it started to pour.", ['we had left', 'had we left', 'did we leave', 'we left'], 1, 'No sooner + past perfect invertido + than.'],
+    ['C2', 'mc', "He ___ have been driving for long when the engine failed.", ["can't", "mustn't", "needn't", "shouldn't"], 0, 'Deducción sobre el pasado con forma continua.'],
+  ],
+  'Condicionales': [
+    ['C1', 'fill', '___ I to win the lottery, I would quit my job. (una palabra)', ['Were'], '«Were I to…»: condicional hipotético formal invertido.'],
+    ['C2', 'mc', "___ known how hard it would be, I'd never have started.", ['If I had', 'Had I', 'Did I', 'Were I'], 1, 'Tercer condicional invertido: Had I known…'],
+    ['C2', 'fill', "If it ___ (not / be) for the delay, we'd be home by now.", ["weren't", 'were not', "wasn't"], 'Condicional con «If it weren’t for» = si no fuera por (presente).'],
+  ],
+  'Modales': [
+    ['C1', 'mc', "I'd have called you, but my phone ___ have died.", ['would', 'must', 'can', 'need'], 1, 'Deducción segura en pasado: must have.'],
+    ['C2', 'mc', "You ___ have told me earlier! I could have helped.", ['might', 'must', 'can', 'would'], 0, '«You might have…» = reproche (¡podrías haber…!).'],
+    ['C2', 'fix', 'He would rather to stay at home.', ['He would rather stay at home.', "He'd rather stay at home."], '«Would rather» + infinitivo sin to.'],
+  ],
+  'Pasiva y causativa': [
+    ['C1', 'mc', "I'm going to ___ the contract checked by a lawyer.", ['make', 'have', 'let', 'do'], 1, 'Causativa: have something done.'],
+    ['C2', 'fill', 'The bridge is believed ___ (build) by the Romans.', ['to have been built'], 'Pasiva de reporte + infinitivo perfecto pasivo.'],
+    ['C2', 'mc', "She doesn't like ___ what to do.", ['telling', 'being told', 'to tell', 'be told'], 1, 'Gerundio pasivo: being + participio.'],
+  ],
+  'Inversión y énfasis': [
+    ['C1', 'mc', 'Only after the meeting ___ the truth.', ['I learned', 'did I learn', 'I did learn', 'learned I'], 1, '«Only after + sustantivo» al inicio → inversión.'],
+    ['C2', 'mc', 'Not a single word ___ during the whole meeting.', ['he said', 'did he say', 'he did say', 'said he'], 1, 'Negativo enfático al inicio → inversión.'],
+    ['C2', 'fill', 'What ___ (surprise) me most was her calm. (pasado)', ['surprised'], 'Cleft con «What… was…».'],
+    ['C2', 'mc', 'On no account ___ this door be left open.', ['should', 'shouldn’t', 'must not', 'will not'], 0, '«On no account» ya es negativo: va en afirmativo.'],
+  ],
+  'Gerundio e infinitivo': [
+    ['C1', 'mc', 'I tried ___ the window, but it was stuck.', ['opening', 'to open', 'open', 'to opening'], 1, '«Try to» = intentar con esfuerzo.'],
+    ['C1', 'mc', "If it doesn't start, try ___ the battery.", ['to change', 'changing', 'change', 'to changing'], 1, '«Try + -ing» = probar como solución.'],
+    ['C2', 'mc', 'She went on ___ about her trip for hours.', ['to talk', 'talking', 'talk', 'talked'], 1, '«Go on + -ing» = seguir haciendo.'],
+    ['C2', 'mc', 'After the intro, he went on ___ the results.', ['presenting', 'to present', 'present', 'presented'], 1, '«Go on to» = pasar a hacer otra cosa.'],
+  ],
+  'Oraciones de relativo': [
+    ['C1', 'fix', 'The reason because I called is to apologise.', ['The reason why I called is to apologise.', 'The reason I called is to apologise.', 'The reason that I called is to apologise.'], '«The reason why/that», nunca «because».'],
+    ['C2', 'mc', 'She has two brothers, both of ___ are engineers.', ['them', 'who', 'whom', 'which'], 2, 'Cuantificador + of whom/which en relativas explicativas.'],
+  ],
+  'Preposiciones dependientes': [
+    ['C1', 'mc', 'This approach is different ___ the one we used.', ['of', 'from', 'than', 'with'], 1, '«Different from» (también «than» en EE. UU., pero «from» es el estándar formal).'],
+    ['C2', 'mc', 'Her success is attributable ___ hard work.', ['for', 'to', 'by', 'with'], 1, '«Attributable to».'],
+    ['C2', 'mc', 'He is not conversant ___ the latest regulations.', ['in', 'on', 'with', 'about'], 2, '«Conversant with» = familiarizado con.'],
+  ],
+  'Conectores y concesión': [
+    ['C1', 'mc', 'The project was a success, ___ it was over budget.', ['despite', 'albeit', 'even though', 'in spite'], 2, '«Even though» + oración. «Albeit» va con adjetivo/adverbio.'],
+    ['C2', 'mc', 'The results were promising, ___ preliminary.', ['albeit', 'although being', 'despite', 'however'], 0, '«Albeit» + adjetivo = aunque.'],
+  ],
+  'Concordancia': [
+    ['C1', 'mc', 'A number of complaints ___ received.', ['has been', 'have been', 'was', 'is'], 1, '«A number of» + plural.'],
+    ['C2', 'mc', 'Ten kilometres ___ a long way to walk.', ['are', 'is', 'were', 'have been'], 1, 'Cantidad como unidad → singular.'],
+  ],
+  'Artículos y cuantificadores': [
+    ['C1', 'fix', 'She gave me a good advice.', ['She gave me some good advice.', 'She gave me a good piece of advice.', 'She gave me good advice.'], '«Advice» es incontable.'],
+    ['C2', 'mc', '___ of the candidates was qualified; we had to re-advertise.', ['None', 'Neither', 'No', 'Not any'], 0, '«None of» con más de dos.'],
+  ],
+};
+for (const [k, list] of Object.entries(MORE_EN)) EN_GRAMMAR[k] = [...(EN_GRAMMAR[k] || []), ...list];

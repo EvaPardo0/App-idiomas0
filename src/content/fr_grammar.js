@@ -125,3 +125,68 @@ FR_GRAMMAR['Reformulation (C2)'] = [
   ['C2', 'fill', 'Il travaille dur pour réussir. (AFIN)\nIl travaille dur ___ réussir.', ['afin de'], 'Finalidad con el mismo sujeto.'],
   ['C2', 'fill', 'Il est malade, c’est pourquoi il est absent. (ÉTANT)\n___ malade, il est absent.', ['Étant'], 'Participio presente de causa.'],
 ];
+
+// Ampliación B2–C2
+const MORE_FR = {
+  'Subjonctif': [
+    ['B2', 'mc', 'J’espère que tu ___ bien.', ['ailles', 'vas', 'aille', 'allais'], 1, '«Espérer que» + indicativo.'],
+    ['C1', 'fill', 'Il faut absolument que vous ___ (faire) attention.', ['fassiez'], 'Subjuntivo de «faire».'],
+    ['C1', 'fill', 'Je doute qu’elle ___ (savoir) la réponse.', ['sache'], 'Duda → subjuntivo; «savoir» → sache.'],
+    ['C1', 'mc', 'Il est probable qu’il ___ en retard.', ['soit', 'sera', 'serait', 'ait'], 1, '«Il est probable que» + indicativo (≠ «il est possible que» + subjuntivo).'],
+    ['C2', 'fill', 'Qui que vous ___ (être), vous devez attendre.', ['soyez'], '«Qui que» + subjuntivo.'],
+    ['C2', 'mc', 'Je ne nie pas qu’il ___ des qualités.', ['a', 'ait', 'aura', 'avait'], 1, '«Ne pas nier que» admite subjuntivo (registro cuidado).'],
+  ],
+  'Temps du passé': [
+    ['B2', 'mc', 'Elle ___ quand le téléphone a sonné.', ['dormit', 'a dormi', 'dormait', 'dort'], 2, 'Acción en curso interrumpida → imparfait.'],
+    ['C1', 'fill', 'Ils ___ (venir) la veille, mais personne ne les attendait. (plus-que-parfait)', ['étaient venus'], 'Plus-que-parfait con «être».'],
+    ['C2', 'mc', 'Elle ___ et partit sans un mot. (passé simple de «se lever»)', ['se leva', 'se levait', 's’est levée', 'se lèva'], 0, 'Passé simple: elle se leva.'],
+  ],
+  'Conditionnel et hypothèse': [
+    ['B2', 'fill', 'Si j’étais toi, je ___ (accepter).', ['accepterais'], 'Si + imparfait → conditionnel.'],
+    ['C1', 'fix', 'Si tu viendrais, on pourrait parler.', ['Si tu venais, on pourrait parler.'], 'Nunca condicional tras «si».'],
+    ['C2', 'mc', 'Il aurait fallu que tu ___ plus tôt.', ['viens', 'viennes', 'sois venu', 'serais venu'], 2, '«Il aurait fallu que» + subjuntivo pasado.'],
+  ],
+  'Pronoms (COD, COI, en, y)': [
+    ['B2', 'mc', 'Tu as vu le film ? — Oui, je ___ ai vu.', ['l’', 'le', 'lui', 'en'], 0, 'COD masculino singular elidido: l’.'],
+    ['C1', 'mc', 'Tu peux me prêter ta voiture ? — Oui, je peux ___ prêter.', ['te la', 'la te', 'te le', 'la lui'], 0, 'Orden: te + la.'],
+    ['C1', 'fill', 'Combien de frères as-tu ? — J’___ ai deux.', ['en'], 'Cantidad → en.'],
+    ['C2', 'mc', 'Je m’___ souviens très bien.', ['y', 'en', 'le', 'lui'], 1, '«Se souvenir de» → en.'],
+  ],
+  'Accord du participe passé': [
+    ['B2', 'fill', 'Les photos ? Je les ai ___ (prendre) hier.', ['prises'], 'COD «les» (f. pl.) antepuesto.'],
+    ['C1', 'fill', 'Ils se sont ___ (téléphoner) hier soir.', ['téléphoné'], '«Se téléphoner à» → «se» es COI: invariable.'],
+    ['C2', 'fill', 'Elle s’est ___ (faire) opérer la semaine dernière.', ['fait'], '«Fait» + infinitivo: invariable.'],
+    ['C2', 'fill', 'Que de fautes il a ___ (commettre) !', ['commises'], 'COD antepuesto «que de fautes».'],
+  ],
+  'Pronoms relatifs': [
+    ['B2', 'mc', 'C’est l’année ___ nous nous sommes rencontrés.', ['quand', 'où', 'que', 'dont'], 1, 'Tiempo → où (nunca «quand»).'],
+    ['C1', 'mc', 'La raison pour ___ il est parti reste un mystère.', ['qui', 'laquelle', 'lequel', 'quoi'], 1, '«La raison pour laquelle».'],
+    ['C2', 'mc', 'C’est un sujet ___ je n’ai rien à dire.', ['dont', 'sur lequel', 'auquel', 'que'], 1, '«Dire quelque chose sur» → sur lequel.'],
+  ],
+  'Négation': [
+    ['B2', 'mc', 'Je ___ jamais allée au Japon.', ['n’ai', 'ne suis', 'ne suis pas', 'n’ai pas'], 1, '«Aller» con être + ne… jamais.'],
+    ['C1', 'mc', 'Il ne mange ___ viande ___ poisson.', ['ni / ni', 'pas / ni', 'ni / ou', 'non / non'], 0, '«Ne… ni… ni».'],
+    ['C2', 'mc', 'Il n’a ___ dormi de la nuit. (= casi nada, registro culto)', ['guère', 'aucun', 'nul', 'point de'], 0, '«Ne… guère» = apenas.'],
+  ],
+  'Prépositions': [
+    ['B2', 'mc', 'Je pars ___ Mexique la semaine prochaine.', ['en', 'au', 'à', 'aux'], 1, 'País masculino → au.'],
+    ['C1', 'mc', 'Il s’est mis ___ travailler tard.', ['de', 'à', 'pour', '—'], 1, '«Se mettre à».'],
+    ['C1', 'mc', 'J’ai oublié ___ fermer la porte.', ['à', 'de', '—', 'pour'], 1, '«Oublier de».'],
+    ['C2', 'mc', 'Il s’agit ___ trouver une solution rapide.', ['à', 'de', 'pour', '—'], 1, '«Il s’agit de».'],
+  ],
+  'Connecteurs logiques': [
+    ['B2', 'mc', '___ il fait beau, on va à la plage.', ['Puisqu’', 'Bien qu’', 'Pour qu’', 'Malgré qu’'], 0, 'Causa conocida → puisque.'],
+    ['C1', 'mc', 'Je te le dis ___ tu sois au courant.', ['pour que', 'parce que', 'afin de', 'pour'], 0, 'Finalidad con sujetos distintos → pour que + subjuntivo.'],
+    ['C2', 'mc', 'Il est très compétent, ___ un peu lent.', ['quoique', 'quoi que', 'pourtant que', 'malgré'], 0, '«Quoique» + adjetivo = aunque.'],
+  ],
+  'Discours indirect et concordance': [
+    ['C1', 'fill', '«Je partirai demain.» → Il a dit qu’il ___ le lendemain.', ['partirait'], 'Futuro → condicional en estilo indirecto pasado.'],
+    ['C1', 'mc', 'Elle m’a demandé ___ s’était passé.', ['ce qui', 'ce que', 'qu’est-ce qui', 'que'], 0, '«Qu’est-ce qui» → «ce qui» en indirecta.'],
+  ],
+  'Faux amis': [
+    ['B2', 'mc', 'Je vais à la ___ acheter un roman.', ['librairie', 'bibliothèque', 'libraire', 'papeterie'], 0, 'Librairie = librería (comprar). Bibliothèque = biblioteca.'],
+    ['C1', 'mc', 'Elle est ___ de trois mois. (embarazada)', ['embarrassée', 'enceinte', 'engrossée', 'enchantée'], 1, '«Embarrassée» = incómoda.'],
+    ['C1', 'mc', 'Peux-tu ___ ici cinq minutes ? (quedarte)', ['rester', 'quedar', 'demeurer en', 'arrêter'], 0, '«Rester» = quedarse.'],
+  ],
+};
+for (const [k, list] of Object.entries(MORE_FR)) FR_GRAMMAR[k] = [...(FR_GRAMMAR[k] || []), ...list];

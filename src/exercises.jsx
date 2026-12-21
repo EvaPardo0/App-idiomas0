@@ -10,6 +10,8 @@ import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.js
 import { fmt, scoreColor } from './scoring.js';
 import { xpOf } from './game.js';
 import { Theory } from './theory.jsx';
+import { EXAM_COMPONENTS } from './examItems.jsx';
+import { kindOf } from './exams.js';
 import { sfx } from './sound.js';
 
 const Next = ({ onClick, label = 'Siguiente' }) => (
@@ -440,10 +442,10 @@ export function FluItem({ lang, item, diag, onNext }) {
       ];
       const score = dims.reduce((t, d) => t + d[1], 0) / dims.length;
       addAttempts([
-        { lang, branch: 'flu', sub: 'Habla libre', level: item.lvl, score, kind: diag ? 'diag' : 'flu', ref: item.id },
-        ...dims.map(([sub, s]) => ({ lang, branch: 'flu', sub, score: s, detail: true })),
+        { lang, branch: 'speak', abs: true, sub: 'Habla libre', level: item.lvl, score, kind: diag ? 'diag' : 'flu', ref: item.id },
+        ...dims.map(([sub, s]) => ({ lang, branch: 'speak', sub, score: s, detail: true })),
       ]);
-      if (ai) for (const e of ai.errors || []) logError({ lang, branch: 'flu', sub: e.point, text: e.said, fix: e.fix, why: e.why });
+      if (ai) for (const e of ai.errors || []) logError({ lang, branch: 'speak', sub: e.point, text: e.said, fix: e.fix, why: e.why });
       setOut({ r, m, ai, dims, score });
     } catch (e) { setErr(e.message || String(e)); }
     setBusy('');
@@ -733,10 +735,10 @@ export function ConvItem({ lang, item, diag, onNext }) {
       if (metrics.length) dims.push(['Pronunciación en habla', avg('acc')], ['Pausas', avg('flu')]);
       const score = dims.reduce((t, d) => t + d[1], 0) / dims.length;
       addAttempts([
-        { lang, branch: 'flu', sub: 'Conversación', level: item.lvl, score, kind: diag ? 'diag' : 'conv', ref: item.id },
-        ...dims.map(([sub, v]) => ({ lang, branch: 'flu', sub, score: v, detail: true })),
+        { lang, branch: 'speak', abs: true, sub: 'Conversación', level: item.lvl, score, kind: diag ? 'diag' : 'conv', ref: item.id },
+        ...dims.map(([sub, v]) => ({ lang, branch: 'speak', sub, score: v, detail: true })),
       ]);
-      for (const e of ev.errors || []) logError({ lang, branch: 'flu', sub: e.point, text: e.said, fix: e.fix, why: e.why });
+      for (const e of ev.errors || []) logError({ lang, branch: 'speak', sub: e.point, text: e.said, fix: e.fix, why: e.why });
       setOut({ ev, dims, score });
       sfx(score >= 85 ? 'great' : score >= 70 ? 'good' : 'bad');
     } catch (e) { setErr(e.message); }
@@ -804,7 +806,7 @@ export function WriteItem({ lang, item, diag, onNext }) {
       const dims = [['Contenido', ev.content], ['Organización', ev.organisation], ['Corrección', ev.language], ['Riqueza', ev.range], ['Registro', ev.register]];
       const score = Math.max(0, dims.reduce((t, d) => t + d[1], 0) / dims.length - lenPen);
       addAttempts([
-        { lang, branch: 'write', sub: item.type, level: item.lvl, score, kind: diag ? 'diag' : 'write', ref: item.id },
+        { lang, branch: 'write', abs: true, sub: item.type, level: item.lvl, score, kind: diag ? 'diag' : 'write', ref: item.id },
         ...dims.map(([sub, v]) => ({ lang, branch: 'write', sub, score: v, detail: true })),
       ]);
       for (const e of ev.errors || []) logError({ lang, branch: 'write', sub: e.point, text: e.said, fix: e.fix, why: e.why });
@@ -862,7 +864,7 @@ export function ErrItem({ lang, item, onNext }) {
       setBusy(false);
     }
     review(item.id, sc);
-    addAttempts([{ lang, branch: item.branch === 'write' ? 'write' : item.branch === 'flu' ? 'flu' : 'gram', sub: item.branch === 'gram' ? item.sub : 'Corrección de errores', score: sc, kind: 'err', ref: item.id, detail: item.branch !== 'gram' }]);
+    addAttempts([{ lang, branch: item.branch === 'write' ? 'write' : item.branch === 'speak' || item.branch === 'flu' ? 'speak' : 'gram', sub: item.branch === 'gram' ? item.sub : 'Corrección de errores', score: sc, kind: 'err', ref: item.id, detail: item.branch !== 'gram' }]);
     sfx(sc >= 80 ? 'good' : 'bad');
     setRes({ sc, why });
   };
@@ -920,7 +922,7 @@ export function Block({ lang, kind, items, pool, diag, title, onDone }) {
     if (i + 1 >= items.length) onDone(s);
     else setI(i + 1);
   };
-  const Comp = { conv: ConvItem, write: WriteItem, err: ErrItem, shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
+  const Comp = kind === 'exam' ? EXAM_COMPONENTS[kindOf(it.task)] : { conv: ConvItem, write: WriteItem, err: ErrItem, shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
   return (
     <div>
       <div class="block-h">

@@ -3,6 +3,7 @@ import { getState } from './store.js';
 import { content, pick, shuffle, PAIRS, CONV, WRITE } from './util.js';
 import { tree, LEVELS, weakPhonemes } from './scoring.js';
 import { isDue, isNew } from './srs.js';
+import { EXAMS, taskItems, SHORT } from './exams.js';
 
 const lvIdx = (l) => LEVELS.indexOf(l);
 
@@ -22,85 +23,88 @@ export function dictItems(lang) {
   ];
 }
 
+// Elige unidades de una tarea de examen: primero las no hechas recientemente y del nivel objetivo
+export function pickTask(lang, task, n, levels) {
+  const st = getState();
+  const done = new Set(st.attempts.filter((a) => a.lang === lang && Date.now() - a.ts < 14 * 86400000).map((a) => String(a.ref).replace(/-\d+$/, '')));
+  const all = taskItems(lang, task);
+  const fresh = all.filter((x) => !done.has(x.id));
+  const pref = (l) => l.filter((x) => !levels || levels.includes(x.lvl));
+  return [...shuffle(pref(fresh)), ...shuffle(fresh), ...shuffle(all)].filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, n);
+}
+const examBlock = (lang, task, title, levels, n) => ({ kind: 'exam', title, items: pickTask(lang, task, n || SHORT[task], levels) });
+
 export function buildSession(lang, minutes = 20) {
   const st = getState();
   const c = content(lang);
   const t = tree(st.attempts, lang);
   const br = Object.fromEntries(t.branches.map((b) => [b.id, b]));
   const k = minutes / 20;
-  const recent = new Set(st.attempts.filter((a) => a.lang === lang && Date.now() - a.ts < 3 * 86400000 && a.score >= 80).map((a) => a.ref));
+  const day = Math.floor(Date.now() / 86400000);
+  const ex = EXAMS[lang];
 
-  // Vocabulario: primero lo que toca repasar; luego nuevo de los temas y niveles más flojos
-  const nV = Math.round(12 * k);
+  // Vocabulario: lo que toca repasar y nuevo de los temas y niveles más flojos
+  const nV = Math.round(8 * k);
   const due = shuffle(c.vocab.filter((v) => isDue(v.id))).slice(0, nV);
   const lv = targetLevels(br.vocab);
-  const weakTopics = br.vocab.subs.slice(0, 3).map((s) => s.name);
-  const fresh = shuffle(c.vocab.filter((v) => isNew(v.id) && lv.includes(v.lvl))).sort((a, b) => (weakTopics.includes(b.topic) ? 1 : 0) - (weakTopics.includes(a.topic) ? 1 : 0));
+  const fresh = shuffle(c.vocab.filter((v) => isNew(v.id) && lv.includes(v.lvl)));
   const vocab = [...due, ...fresh].slice(0, nV);
 
-  // Gramática: puntos más flojos y nivel objetivo, sin repetir lo acertado hace poco
-  const nG = Math.round(5 * k);
-  const gl = targetLevels(br.gram);
-  const weakPts = br.gram.subs.filter((s) => s.score < 85).map((s) => s.name);
-  const gpool = c.grammar.filter((g) => !recent.has(g.id));
-  const gram = [
-    ...shuffle(gpool.filter((g) => weakPts.includes(g.point))).slice(0, Math.ceil(nG / 2)),
-    ...shuffle(gpool.filter((g) => gl.includes(g.lvl))),
-    ...shuffle(gpool),
-  ].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i).slice(0, nG);
+  // Examen: la sección más floja recibe más práctica; rota tareas cada día
+  const secs = ex.sections.map((s) => ({ ...s, b: br[s.id] })).sort((a, b) => (a.b.score ?? 0) - (b.b.score ?? 0));
+  const weakest = secs[0];
+  const blocks = [{ kind: 'vocab', title: 'Vocabulario', items: vocab, pool: c.vocab }];
+  const receptive = ex.sections.filter((s) => s.id === 'read' || s.id === 'list');
+  for (const s of receptive) {
+    const tasks = s.tasks.map(([tk]) => tk);
+    const tk = tasks[(day + (s.id === weakest.id ? 1 : 0)) % tasks.length];
+    blocks.push(examBlock(lang, tk, `${s.name} · ${s.tasks.find(([x]) => x === tk)[1]}`, targetLevels(br[s.id])));
+  }
+  // Producción: un día escritura, otro día expresión oral (la más floja tiene prioridad)
+  const prodSec = weakest.id === 'write' || weakest.id === 'speak' ? ex.sections.find((s) => s.id === weakest.id) : ex.sections.find((s) => s.id === (day % 2 ? 'speak' : 'write'));
+  const pTasks = prodSec.tasks.map(([tk]) => tk);
+  if (lang === 'en' && prodSec.id === 'write') blocks.push(examBlock(lang, 'build', 'Writing · Build a Sentence', targetLevels(br.write)));
+  const ptk = pTasks.filter((x) => x !== 'build')[day % pTasks.filter((x) => x !== 'build').length];
+  blocks.push(examBlock(lang, ptk, `${prodSec.name} · ${prodSec.tasks.find(([x]) => x === ptk)[1]}`, targetLevels(br[prodSec.id])));
 
-  // Pronunciación: frases con tus fonemas débiles
-  const nP = Math.round(3 * k);
+  // Pronunciación: un par mínimo con tus fonemas débiles
   const weakPh = weakPhonemes(st.attempts, lang);
-  const pl = targetLevels(br.pron);
-  const pron = [
-    ...shuffle(c.pron.filter((p) => p.focus.some((f) => weakPh.includes(f)))),
-    ...shuffle(c.pron.filter((p) => pl.includes(p.lvl))),
-    ...shuffle(c.pron),
-  ].filter((g, i, a) => a.findIndex((x) => x.id === g.id) === i).filter((p) => !recent.has(p.id)).slice(0, nP);
-
-  // Comprensión: alterna texto con preguntas y dictados
-  const ll = targetLevels(br.list);
-  const day = Math.floor(Date.now() / 86400000);
-  const listen = day % 2 === 0
-    ? { kind: 'list', items: pick(c.listening.filter((l) => ll.includes(l.lvl)).length ? c.listening.filter((l) => ll.includes(l.lvl)) : c.listening, 1) }
-    : { kind: 'dict', items: pick(dictItems(lang).filter((d) => ll.includes(d.lvl)), Math.round(3 * k)) };
-
-  // Tus errores pendientes (nuevos o que toca repasar)
-  const errs = errorCards(lang, Math.round(3 * k));
-
-  const fl = targetLevels(br.flu);
-  const flu = pick(c.fluency.filter((f) => fl.includes(f.lvl)).length ? c.fluency.filter((f) => fl.includes(f.lvl)) : c.fluency, 1);
-
-  // Un par mínimo con tus fonemas débiles (o uno al azar)
   const pairPool = PAIRS[lang].filter((p) => weakPh.includes(p.a) || weakPh.includes(p.b));
-  const pair = pick(pairPool.length ? pairPool : PAIRS[lang], 1);
-
-  return [
-    { kind: 'vocab', title: 'Vocabulario', items: vocab, pool: c.vocab },
-    { kind: 'gram', title: 'Gramática', items: gram },
-    { kind: 'pair', title: 'Pares mínimos', items: pair },
-    { kind: 'pron', title: 'Pronunciación', items: pron },
-    { kind: listen.kind, title: 'Comprensión auditiva', items: listen.items },
-    { kind: 'err', title: 'Tus errores', items: errs },
-    day % 2 === 1 && CONV[lang].length
-      ? { kind: 'conv', title: 'Conversación', items: pick(CONV[lang].filter((x) => fl.includes(x.lvl)).length ? CONV[lang].filter((x) => fl.includes(x.lvl)) : CONV[lang], 1) }
-      : { kind: 'flu', title: 'Fluidez', items: flu },
-  ].filter((b) => b.items.length);
+  blocks.push({ kind: 'pair', title: 'Pronunciación · pares mínimos', items: pick(pairPool.length ? pairPool : PAIRS[lang], 1) });
+  blocks.push({ kind: 'err', title: 'Tus errores', items: errorCards(lang, Math.round(3 * k)) });
+  return blocks.filter((b) => b.items.length);
 }
 
 export function buildDiagnostic(lang) {
   const c = content(lang);
   const per = (list, n) => LEVELS.flatMap((L) => pick(list.filter((x) => x.lvl === L), n));
-  return [
-    { kind: 'vocab', title: 'Diagnóstico · Vocabulario', items: shuffle(per(c.vocab, 5)).sort((a, b) => lvIdx(a.lvl) - lvIdx(b.lvl)), pool: c.vocab },
-    { kind: 'gram', title: 'Diagnóstico · Gramática', items: per(c.grammar, 3) },
-    { kind: 'list', title: 'Diagnóstico · Comprensión', items: ['B2', 'C1', 'C2'].map((L) => pick(c.listening.filter((x) => x.lvl === L), 1)[0]).filter(Boolean) },
-    { kind: 'dict', title: 'Diagnóstico · Dictado', items: ['B2', 'C1', 'C2'].map((L) => pick(dictItems(lang).filter((x) => x.lvl === L), 1)[0]) },
-    { kind: 'pron', title: 'Diagnóstico · Pronunciación', items: per(c.pron, 1) },
-    { kind: 'flu', title: 'Diagnóstico · Fluidez', items: pick(c.fluency.filter((f) => f.lvl === 'C1'), 1) },
-    { kind: 'write', title: 'Diagnóstico · Escritura (opcional)', items: pick(WRITE[lang].filter((w) => w.lvl === 'C1'), 1) },
-  ];
+  const mix = (task, n) => { const all = taskItems(lang, task); return LEVELS.flatMap((L) => pick(all.filter((x) => x.lvl === L), 1)).slice(0, n); };
+  const ex = EXAMS[lang];
+  const blocks = [{ kind: 'vocab', title: 'Diagnóstico · Vocabulario', items: shuffle(per(c.vocab, 3)).sort((a, b) => lvIdx(a.lvl) - lvIdx(b.lvl)), pool: c.vocab }];
+  if (lang === 'en') {
+    blocks.push(
+      { kind: 'exam', title: 'Reading · Complete the Words', items: mix('ctw', 3) },
+      { kind: 'exam', title: 'Reading · Read in Daily Life', items: mix('daily', 2) },
+      { kind: 'exam', title: 'Reading · Academic Passage', items: mix('acad', 1) },
+      { kind: 'exam', title: 'Listening · Choose a Response', items: mix('choose', 4) },
+      { kind: 'exam', title: 'Listening · Conversation', items: mix('conv', 1) },
+      { kind: 'exam', title: 'Listening · Academic Talk', items: mix('talk', 1) },
+      { kind: 'exam', title: 'Writing · Build a Sentence', items: mix('build', 4) },
+      { kind: 'exam', title: 'Writing · Academic Discussion', items: pick(taskItems(lang, 'discuss').filter((x) => x.lvl === 'C1'), 1) },
+      { kind: 'exam', title: 'Speaking · Listen and Repeat', items: pick(taskItems(lang, 'repeat'), 1) },
+      { kind: 'exam', title: 'Speaking · Interview', items: pick(taskItems(lang, 'interview').filter((x) => x.lvl === 'C1'), 1) },
+    );
+  } else {
+    blocks.push(
+      { kind: 'exam', title: 'Compréhension de l’oral · documents courts', items: pick(taskItems(lang, 'co_court'), 2) },
+      { kind: 'exam', title: 'Compréhension de l’oral · document long', items: pick(taskItems(lang, 'co_long'), 1) },
+      { kind: 'exam', title: 'Compréhension des écrits', items: pick(taskItems(lang, 'ce'), 1) },
+      { kind: 'exam', title: 'Production écrite · essai', items: pick(taskItems(lang, 'essai'), 1) },
+      { kind: 'exam', title: 'Production orale (opcional)', items: pick(taskItems(lang, 'expose'), 1) },
+    );
+  }
+  blocks.push({ kind: 'pron', title: 'Diagnóstico · Pronunciación', items: per(c.pron, 1) });
+  return blocks.filter((b) => b.items.length);
 }
 
 export function errorCards(lang, n = 10) {
@@ -110,20 +114,37 @@ export function errorCards(lang, n = 10) {
   return due.sort((a, b) => (st.srs[a.id] ? 1 : 0) - (st.srs[b.id] ? 1 : 0)).slice(0, n);
 }
 
-// Simulacro de examen con el formato del C2 (Cambridge) o del DALF
+// Simulacro completo con la estructura del examen real
 export function buildMock(lang) {
-  const c = content(lang);
-  const top = ['C1', 'C2'];
-  const kwt = c.grammar.filter((g) => g.point === (lang === 'en' ? 'Transformaciones (C2)' : 'Reformulation (C2)'));
+  const all = (task, n) => pickTask(lang, task, n, ['C1', 'C2']);
+  if (lang === 'en') {
+    return {
+      minutes: 95,
+      blocks: [
+        { kind: 'exam', title: 'Reading · Complete the Words', items: all('ctw', 2) },
+        { kind: 'exam', title: 'Reading · Read in Daily Life', items: all('daily', 3) },
+        { kind: 'exam', title: 'Reading · Academic Passage', items: all('acad', 2) },
+        { kind: 'exam', title: 'Listening · Choose a Response', items: all('choose', 8) },
+        { kind: 'exam', title: 'Listening · Conversation', items: all('conv', 2) },
+        { kind: 'exam', title: 'Listening · Announcement', items: all('ann', 2) },
+        { kind: 'exam', title: 'Listening · Academic Talk', items: all('talk', 2) },
+        { kind: 'exam', title: 'Writing · Build a Sentence', items: all('build', 10) },
+        { kind: 'exam', title: 'Writing · Email', items: all('email', 1) },
+        { kind: 'exam', title: 'Writing · Academic Discussion', items: all('discuss', 1) },
+        { kind: 'exam', title: 'Speaking · Listen and Repeat', items: all('repeat', 1) },
+        { kind: 'exam', title: 'Speaking · Interview', items: all('interview', 1) },
+      ].filter((b) => b.items.length),
+    };
+  }
   return {
-    minutes: 75,
+    minutes: 240,
     blocks: [
-      { kind: 'gram', title: lang === 'en' ? 'Use of English · gramática' : 'Structures de la langue', items: pick(c.grammar.filter((g) => top.includes(g.lvl) && g.type === 'mc'), 8) },
-      { kind: 'gram', title: lang === 'en' ? 'Use of English · transformaciones' : 'Reformulation', items: pick(kwt, 5) },
-      { kind: 'vocab', title: 'Léxico', items: pick(c.vocab.filter((v) => v.lvl === 'C2'), 10), pool: c.vocab },
-      { kind: 'list', title: lang === 'en' ? 'Listening' : 'Compréhension orale', items: pick(c.listening.filter((l) => top.includes(l.lvl)), 2) },
-      { kind: 'write', title: lang === 'en' ? 'Writing' : 'Production écrite', items: pick(WRITE[lang].filter((w) => w.lvl === 'C2'), 1) },
-      { kind: 'flu', title: lang === 'en' ? 'Speaking' : 'Production orale', items: pick(c.fluency.filter((f) => f.lvl === 'C2'), 1) },
-    ],
+      { kind: 'exam', title: 'Compréhension de l’oral · document long', items: all('co_long', 1) },
+      { kind: 'exam', title: 'Compréhension de l’oral · documents courts', items: all('co_court', 3) },
+      { kind: 'exam', title: 'Compréhension des écrits', items: all('ce', 1) },
+      { kind: 'exam', title: 'Production écrite · synthèse', items: all('synth', 1) },
+      { kind: 'exam', title: 'Production écrite · essai', items: all('essai', 1) },
+      { kind: 'exam', title: 'Production orale', items: all('expose', 1) },
+    ].filter((b) => b.items.length),
   };
 }

@@ -7,6 +7,7 @@ import { useState } from 'preact/hooks';
 import { Bar, Card, Level, Ring, Big } from '../ui.jsx';
 import { LANG_NAME } from '../util.js';
 import { Immersion } from './home.jsx';
+import { examEquivalent } from '../exams.js';
 
 export function Profile({ openLang }) {
   useStore();
@@ -24,7 +25,8 @@ export function Profile({ openLang }) {
               <div class="home-lvl">
                 <div class="hint">Nivel</div>
                 <div class="cefr">{t.global == null ? '—' : t.level}</div>
-                <div class="hint">{t.evaluated}/{t.branches.length} habilidades</div>
+                <div class="exam-eq">{examEquivalent(l, t).label || ''}</div>
+                <div class="hint">{t.evaluated}/{t.examCount} secciones</div>
               </div>
             </div>
             {t.branches.map((b) => (

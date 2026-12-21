@@ -9,6 +9,7 @@ import { isDue } from '../srs.js';
 import { content } from '../util.js';
 import { hasAzure } from '../speech.js';
 import { hasAI } from '../ai.js';
+import { examEquivalent } from '../exams.js';
 
 export function snapshot(lang) {
   const t = tree(getState().attempts, lang);
@@ -18,6 +19,8 @@ export function snapshot(lang) {
   update((s) => ({ history: [...s.history.filter((h) => !(h.day === day && h.lang === lang)), snap].slice(-800) }));
 }
 
+import { pctToBand, pctToDalf } from '../exams.js';
+const eqOf = (b) => (b.lang === 'fr' ? `≈ ${pctToDalf(b.score).toFixed(1).replace('.', ',')}/25 en el DALF C1` : `≈ banda ${pctToBand(b.score)}/6 en el TOEFL`);
 export function Branch({ b, actions, extra }) {
   const [open, setOpen] = useState(false);
   const nx = b.level.next;
@@ -42,6 +45,7 @@ export function Branch({ b, actions, extra }) {
       <button class="more" onClick={() => setOpen(!open)}>{open ? 'Ocultar detalle ▴' : 'Ver mi detalle ▾'}</button>
       {open && (
         <div class="branch-body">
+          {b.exam && b.score != null && <div class="exam-eq">{eqOf(b)}</div>}
           <div class="next">{b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios</div>
           {b.level.per.some((p) => p.raw) && <h5>Acierto según dificultad del ejercicio</h5>}
           {b.level.per.filter((p) => p.raw).map((p) => (
@@ -81,6 +85,7 @@ export function LangHeader({ lang, go }) {
           <div class="lh-score" style={{ color: scoreColor(t.global) }}>{fmt(t.global)}</div>
           <div class="lh-mid">
             <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}</div>
+            {(() => { const e = examEquivalent(lang, t); return e.label ? <div class="exam-eq">{e.label}</div> : null; })()}
             <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}</div>
           </div>
         </div>

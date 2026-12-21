@@ -171,11 +171,11 @@ function merge(segs, reference, secs, wav) {
 // ---------- Voz nativa ----------
 const ttsCache = new Map();
 let current = null;
-export async function speak(text, lang, { rate = 1 } = {}) {
+export async function speak(text, lang, { rate = 1, alt = false } = {}) {
   if (current) { current.pause(); current = null; }
   const s = getState().settings;
   if (!hasAzure()) return browserSpeak(text, lang, rate);
-  const voice = lang === 'en' ? s.voiceEn : s.voiceFr;
+  const voice = alt ? (lang === 'en' ? 'en-US-AndrewNeural' : 'fr-FR-HenriNeural') : lang === 'en' ? s.voiceEn : s.voiceFr;
   const key = voice + '|' + rate + '|' + text;
   let url = ttsCache.get(key);
   if (!url) {
@@ -220,4 +220,16 @@ export function playBlob(blob) {
   const a = new Audio(URL.createObjectURL(blob));
   current = a;
   a.play().catch(() => {});
+}
+
+// Diálogo con dos voces: líneas que empiezan por "A:"/"B:" o por "—"
+export async function speakDialog(text, lang, { rate = 1 } = {}) {
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  let turn = 0;
+  for (const l of lines) {
+    const m = l.match(/^(A|B):\s*(.*)$/);
+    const alt = m ? m[1] === 'B' : l.startsWith('—') ? turn++ % 2 === 1 : false;
+    await speak(m ? m[2] : l.replace(/^—\s*/, ''), lang, { rate, alt });
+    await new Promise((r) => setTimeout(r, 250));
+  }
 }

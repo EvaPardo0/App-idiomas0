@@ -28,6 +28,7 @@ const empty = () => ({
   diag: { en: null, fr: null }, // fecha del último diagnóstico
   ipaCache: {},
   immersion: [], // {ts, lang, min, type}
+  gen: {}, // tareas de examen generadas con IA
   history: [], // instantáneas diarias de notas {day, lang, global, branches}
 });
 
@@ -50,6 +51,7 @@ import('./util.js').then(({ POINT_MAP }) => {
   const attempts = state.attempts.map((a) => {
     const m = a.branch === 'gram' && POINT_MAP[a.lang] && POINT_MAP[a.lang][a.sub];
     if (m) { changed = true; return { ...a, sub: m }; }
+    if (a.branch === 'flu') { changed = true; return { ...a, branch: 'speak' }; }
     return a;
   });
   if (changed) update({ attempts });

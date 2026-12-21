@@ -173,3 +173,79 @@ Devuelve {"content": 0-100 (responde a la tarea), "organisation": 0-100 (estruct
     { max: 3500 }
   );
 }
+
+// ---------- Corrección con las rúbricas oficiales ----------
+// TOEFL: rúbrica 0–5 de la tarea + banda estimada 1–6 (escala oficial alineada con el CEFR: 6 = C2)
+export function rateToefl(task, item, response) {
+  const ctx = task === 'email'
+    ? `Write an Email (7 min). Situation: ${item.situation}. The email must: ${item.goals.join('; ')}.`
+    : task === 'discuss'
+      ? `Write for an Academic Discussion (10 min, ~100+ words). ${item.context} Professor: ${item.question} ${item.posts.map(([n, t]) => n + ': ' + t).join(' ')}`
+      : `Take an Interview (45 s per answer). Questions and transcribed answers:\n${response}`;
+  return json(
+    `Eres evaluador certificado del TOEFL iBT 2026. Aplica la rúbrica oficial 0–5 de la tarea (5 fully successful, 4 generally successful, 3 partially successful, 2 mostly unsuccessful, 1 unsuccessful, 0 off-topic/blank) y estima la banda 1–6 de la escala oficial alineada con el CEFR (6 = C2, 5–5.5 = C1, 4–4.5 = B2, 3–3.5 = B1). Sé tan exigente como un evaluador real. Explicaciones en español.`,
+    `${ctx}
+${task === 'interview' ? '' : 'Respuesta de la candidata:\n"""' + response + '"""'}
+Devuelve {"rubric": 0-5, "band": 1-6 (en pasos de 0.5), "summary": "valoración en 2 frases", "strengths": ["..."], "errors": [{"said": "...", "fix": "...", "why": "...", "point": "..."}], "upgrades": [{"said": "...", "better": "..."}], "model": "respuesta modelo de banda 6"}`,
+    { max: 3000 }
+  );
+}
+
+// DALF C1: rejillas oficiales (synthèse /13, essai /12, production orale /25)
+export function rateDalf(part, item, text) {
+  const docs = (item.docs || []).map((d, i) => (Array.isArray(d) ? d[0] + ': ' + d[1] : `Document ${i + 1}: ${d}`)).join('\n');
+  const spec = part === 'synth'
+    ? 'Synthèse de documents (220-240 mots, objective, sans opinion personnelle, avec un titre, en reformulant). Rejilla oficial /13: respect de la consigne, capacité à reformuler, cohérence et cohésion, compétence lexicale, compétence grammaticale.'
+    : part === 'essai'
+      ? `Essai argumenté (250 mots minimum). Consigne: ${item.prompt}. Rejilla oficial /12: respect de la consigne, argumentation, cohérence et cohésion, compétence lexicale, compétence grammaticale.`
+      : `Production orale (exposé à partir des documents puis entretien). Problématique: ${item.question}. Rejilla oficial /25: exposé (problématique, plan, argumentation), entretien (défendre ses opinions, réagir), compétences lexicale, grammaticale, phonologique.`;
+  const max = part === 'synth' ? 13 : part === 'essai' ? 12 : 25;
+  return json(
+    `Eres examinador habilitado del DALF C1 (France Éducation International). Corriges con la rejilla oficial y con la misma exigencia que en un examen real. Explicaciones en español.`,
+    `${spec}
+Dossier:
+${docs}
+Texto de la candidata${part === 'oral' ? ' (transcripción del exposé y del entretien)' : ''}:
+"""${text}"""
+Devuelve {"score": 0-${max} (con medios puntos), "criteria": [{"name": "...", "score": n, "max": n}], "summary": "valoración en 2-3 frases", "errors": [{"said": "...", "fix": "...", "why": "...", "point": "..."}], "upgrades": [{"said": "...", "better": "..."}], "model": "versión modelo breve"}`,
+    { max: 3200 }
+  );
+}
+
+// Preguntas del jurado tras el exposé
+export function juryQuestion(item, transcript, asked) {
+  return call(
+    'Eres miembro del jurado del DALF C1. Haces UNA pregunta breve y exigente en francés sobre el exposé, para que la candidata defienda o matice su postura. No evalúes, solo pregunta.',
+    `Problématique: ${item.question}\nExposé (transcription): ${transcript}\nQuestions déjà posées: ${asked.join(' | ') || 'aucune'}\nÉcris seulement ta question.`,
+    { max: 200 }
+  );
+}
+
+// ---------- Generador de tareas nuevas con el formato exacto ----------
+const GEN_SPEC = {
+  ctw: 'Un párrafo académico de 70-100 palabras en inglés (tema científico, histórico o social). Devuelve {"text": "..."}',
+  daily: 'Un texto cotidiano breve en inglés (email, aviso, menú, mensaje, cartel; 40-150 palabras) con 2-3 preguntas de opción múltiple (4 opciones). Devuelve {"kind": "Email|Aviso|…", "text": "...", "qs": [{"q": "...", "opts": ["..."], "a": índice}]}',
+  acad: 'Un texto académico en inglés de ~200 palabras con 5 preguntas (idea principal, detalle, vocabulario en contexto, inferencia, propósito retórico), 4 opciones. Devuelve {"title": "...", "text": "...", "qs": [...]}',
+  choose: 'Una frase hablada en inglés (pregunta o comentario de campus o trabajo) y 4 respuestas posibles; solo una es natural y adecuada. Devuelve {"prompt": "...", "opts": ["..."], "a": índice}',
+  conv: 'Una conversación breve en inglés entre dos personas (5-8 turnos, cada línea empieza por "A: " o "B: "), con 2 preguntas de 4 opciones. Devuelve {"text": "A: ...\\nB: ...", "qs": [...]}',
+  ann: 'Un anuncio hablado en inglés (40-85 palabras, campus o transporte) con 2 preguntas de 4 opciones. Devuelve {"text": "...", "qs": [...]}',
+  talk: 'Una charla académica breve en inglés (100-250 palabras) con 4 preguntas (idea principal, detalle, función de un ejemplo, actitud del hablante). Devuelve {"text": "...", "qs": [...]}',
+  build: 'Una frase de A y la respuesta de B troceada en 4-6 fragmentos que hay que ordenar. Devuelve {"prompt": "...", "chunks": ["fragmento1", "..."] (en el orden correcto)}',
+  email: 'Una situación para escribir un email en inglés y 3 objetivos que el email debe cumplir. Devuelve {"situation": "...", "goals": ["...", "...", "..."]}',
+  discuss: 'Un foro académico: contexto de la clase, pregunta del profesor y dos posts breves de estudiantes con posturas distintas. Devuelve {"context": "...", "question": "...", "posts": [["Nombre", "post"], ["Nombre", "post"]]}',
+  repeat: 'Un contexto (campus, laboratorio, museo…) y 7 frases en inglés que un guía diría, de longitud y complejidad crecientes (de 5 a 22 palabras). Devuelve {"title": "...", "sentences": ["..."]}',
+  interview: 'Un tema de entrevista y 4 preguntas en inglés de dificultad creciente (de personal a opinión argumentada). Devuelve {"title": "...", "questions": ["..."]}',
+  co_long: 'Un document sonore long en français (entretien radiophonique ou conférence, 350-450 mots; si c’est un entretien, chaque réplique commence par "— ") avec 6 questions à 4 options (idées, détails, opinion, implicite). Devuelve {"title": "...", "text": "...", "qs": [...]}',
+  co_court: 'Un document sonore court en français (flash info, annonce, chronique; 60-110 mots) avec 2 questions à 4 options. Devuelve {"title": "...", "text": "...", "qs": [...]}',
+  ce: 'Un texte argumentatif en français (presse d’idées, 450-600 mots) avec 6 questions à 4 options (thèse, arguments, reformulation d’expressions, intention de l’auteur). Devuelve {"title": "...", "text": "...", "qs": [...]}',
+  synth: 'Un dossier DALF C1 de 2 ou 3 documents en français (200-300 mots chacun) sobre un tema de sociedad, con puntos de vista diferentes, y la consigne d’un essai argumenté. Devuelve {"theme": "...", "docs": [["Document 1 — tipo", "texto"], ...], "prompt": "consigne de l’essai"}',
+  expose: 'Un sujet d’exposé DALF C1: 2 documents courts en français (40-70 mots) avec des points de vue opposés et une problématique. Devuelve {"theme": "...", "docs": ["...", "..."], "question": "..."}',
+};
+export function genTask(lang, task, level) {
+  const t = task === 'essai' ? 'synth' : task;
+  return json(
+    `Creas material de práctica con el formato EXACTO del ${lang === 'en' ? 'TOEFL iBT (2026)' : 'DALF C1'}, nivel ${level}. Contenido original, natural y correcto. Las respuestas correctas deben ser inequívocas y los distractores plausibles.`,
+    GEN_SPEC[t] + `\nNivel objetivo: ${level}. Tema distinto de los habituales; varía.`,
+    { max: 3500 }
+  );
+}

@@ -1,12 +1,5 @@
 // Motor de notas: cada intento 0-100 → nota por subrama → nota por rama → nota global y nivel CEFR.
-export const BRANCHES = [
-  { id: 'vocab', name: 'Vocabulario' },
-  { id: 'gram', name: 'Gramática' },
-  { id: 'pron', name: 'Pronunciación' },
-  { id: 'flu', name: 'Fluidez' },
-  { id: 'list', name: 'Comprensión auditiva' },
-  { id: 'write', name: 'Expresión escrita' },
-];
+export const BRANCHES = []; // (las habilidades dependen del idioma: ver exams.js)
 export const LEVELS = ['B1', 'B2', 'C1', 'C2'];
 
 const ALPHA = 0.3;
@@ -27,6 +20,8 @@ export function phonemeGroup(ph) {
 }
 
 // ---------------------------------------------------------------------------
+import { branchesFor } from './exams.js';
+
 // La nota ES el nivel. Escala común a todos los idiomas:
 //   < 50 A2 · 50–64 B1 · 65–79 B2 · 80–92 C1 · 93–100 C2
 // Vocabulario, gramática, comprensión y escritura: estimación adaptativa (tipo Elo).
@@ -37,10 +32,11 @@ export function phonemeGroup(ph) {
 export const BANDS = [['A2', 0], ['B1', 50], ['B2', 65], ['C1', 80], ['C2', 93]];
 // Dificultad calibrada para que acertar ~80% de los ejercicios de un nivel te sitúe en el centro de esa banda
 const DIFF = { B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
-const ELO = new Set(['vocab', 'gram', 'list', 'write']);
+const ELO = new Set(['vocab', 'gram', 'list', 'write', 'read', 'speak']);
 
 export function bandOf(score) {
   if (score == null) return { name: '—', num: 0, next: null };
+  score = Math.round(score); // el nivel coincide siempre con la nota que ves
   let i = 0;
   for (let k = 0; k < BANDS.length; k++) if (score >= BANDS[k][1]) i = k;
   const next = BANDS[i + 1] ? { name: BANDS[i + 1][0], at: BANDS[i + 1][1], gap: BANDS[i + 1][1] - score } : null;
@@ -49,10 +45,12 @@ export function bandOf(score) {
 
 // Estimación de habilidad a partir de intentos con nivel
 export function ability(list) {
-  const rated = list.filter((a) => DIFF[a.level]);
+  const rated = list.filter((a) => DIFF[a.level] || a.abs);
   if (!rated.length) return ewma(list);
   let th = 68, n = 0;
   for (const a of rated) {
+    // Tareas puntuadas con rúbrica oficial (redacción, entrevista…): su nota ya está en la escala; acercamos la estimación a ella
+    if (a.abs || !DIFF[a.level]) { th = th + (n === 0 ? 1 : 0.45) * (a.score - th); n++; continue; }
     const w = a.kind === 'diag' ? 1.6 : 1; // el diagnóstico pesa más al principio
     const o = Math.min(a.score, 95) / 100;
     const p = 1 / (1 + Math.exp(-(th - DIFF[a.level]) / 4));
@@ -68,7 +66,7 @@ const scoreOf = (branch, list) => (ELO.has(branch) ? ability(list) : ewma(list))
 // Árbol completo de un idioma.
 export function tree(attempts, lang, until = Infinity) {
   const mine = attempts.filter((a) => a.lang === lang && a.ts <= until).sort(byTs);
-  const branches = BRANCHES.map((b) => {
+  const branches = branchesFor(lang).map((b) => {
     const all = mine.filter((a) => a.branch === b.id);
     const head = all.filter((a) => !a.detail);
     const det = all.filter((a) => a.detail);
@@ -82,13 +80,15 @@ export function tree(attempts, lang, until = Infinity) {
     // acierto medio por nivel de ejercicio (informativo)
     const per = LEVELS.map((L) => { const l = head.filter((a) => a.level === L); return { L, raw: l.length, score: l.length ? l.reduce((t, a) => t + a.score, 0) / l.length : null }; });
     const level = { ...bandOf(score), per };
-    return { ...b, score, n: head.length, subs: subs.sort((x, y) => x.score - y.score), details: details.sort((x, y) => x.score - y.score), level };
+    return { ...b, lang, score, n: head.length, subs: subs.sort((x, y) => x.score - y.score), details: details.sort((x, y) => x.score - y.score), level };
   });
-  // La nota global es la media de las ramas que ya tienen datos (no penaliza lo no evaluado)
-  const withData = branches.filter((b) => b.score != null);
+  // La nota global es la media de las secciones del examen que ya tienen datos (no penaliza lo no evaluado;
+  // vocabulario, pronunciación y gramática son entrenamiento y no cuentan)
+  const examB = branches.filter((b) => b.exam);
+  const withData = examB.filter((b) => b.score != null);
   const global = withData.length ? withData.reduce((t, b) => t + b.score, 0) / withData.length : null;
   const g = bandOf(global);
-  return { branches, global, complete: withData.length === BRANCHES.length, evaluated: withData.length, level: g.name, levelNum: g.num, next: g.next, n: mine.filter((a) => !a.detail).length };
+  return { branches, global, complete: withData.length === examB.length, evaluated: withData.length, examCount: examB.length, level: g.name, levelNum: g.num, next: g.next, n: mine.filter((a) => !a.detail).length };
 }
 
 function a2group(branch, name) {

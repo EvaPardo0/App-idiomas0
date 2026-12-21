@@ -2,9 +2,10 @@
 import { useState } from 'preact/hooks';
 import { useStore, update, uid } from '../store.js';
 import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE } from '../util.js';
-import { dictItems, errorCards, buildMock } from '../plan.js';
+import { dictItems, errorCards, buildMock, pickTask } from '../plan.js';
+import { EXAMS, SHORT, saveGenerated, taskItems } from '../exams.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
-import { hasAI, genCards, genGrammar, genListening } from '../ai.js';
+import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
 import { Branch, LangHeader } from './home.jsx';
 import { Theory } from '../theory.jsx';
@@ -57,16 +58,26 @@ export function Practice({ lang, start, go }) {
       </>
     );
   }
-  const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro C2' : 'Simulacro DALF', m.minutes); };
+  const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro TOEFL' : 'Simulacro DALF C1', m.minutes); };
   const nErr = errorCards(lang, 99).length;
+  const ex = EXAMS[lang];
+  const runTask = (task) => {
+    const items = pickTask(lang, task, SHORT[task], lvl ? [lvl] : null);
+    if (!items.length) return;
+    const sec = ex.sections.find((x) => x.tasks.some(([t]) => t === task));
+    start([{ kind: 'exam', title: sec.name + ' · ' + sec.tasks.find(([t]) => t === task)[1], items }], 'Práctica');
+  };
+  const EXTRA_ACTS = {
+    list: [['Dictado', 'extra', () => run('dict')]],
+    write: [['Redacción libre', 'extra', () => run('write')]],
+    speak: [['Conversación con IA', 'extra', () => run('conv')], ['Habla libre', 'extra', () => run('flu')]],
+  };
   const ACTIONS = {
     vocab: [['Tarjetas', 'repaso', () => run('vocab')], ['Banco', 'listas', () => setTab('bank')], ['Mis palabras', '', () => setTab('vocab')]],
     gram: [['Teoría y ejercicios', 'por categoría', () => setTab('gram')], ['Mezcla rápida', '8 ejercicios', () => run('gram')]],
     pron: [['Leer frases', '', () => run('pron')], ['Pares mínimos', '', () => run('pair')], ['Shadowing', '', () => run('shadow')], ['Fonemas', '', () => setTab('ph')]],
-    flu: [['Conversación', 'con IA', () => run('conv')], ['Habla libre', '60–90 s', () => run('flu')]],
-    list: [['Audios', 'preguntas', () => run('list')], ['Dictado', '', () => run('dict')]],
-    write: [['Escribir', 'redacción con nota', () => run('write')]],
   };
+  for (const sec of ex.sections) ACTIONS[sec.id] = [...sec.tasks.map(([t, n]) => [n, `${taskItems(lang, t).length} ejercicios`, () => runTask(t)]), ...(EXTRA_ACTS[sec.id] || [])];
   if (tab !== 'mods') {
     const TITLES = { ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
     return (
@@ -95,13 +106,18 @@ export function Practice({ lang, start, go }) {
           {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
         </div>
       </div>
-      {t.branches.map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} extra={b.id === 'list' && hasAI() ? <GenListen lang={lang} lvl={lvl} start={start} /> : null} />
+      <h3 class="psec-h">Secciones del {ex.name}</h3>
+      {t.branches.filter((b) => b.exam).map((b) => (
+        <Branch b={b} actions={ACTIONS[b.id]} extra={hasAI() ? <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
+      ))}
+      <h3 class="psec-h">Entrenamiento</h3>
+      {t.branches.filter((b) => !b.exam).map((b) => (
+        <Branch b={b} actions={ACTIONS[b.id]} />
       ))}
       <h3 class="psec-h">Repasar y examen</h3>
       <div class="tiles">
         <button class="tile ic-err" onClick={() => (nErr ? run('err') : setTab('err'))}><b>Tus errores</b><small>{nErr ? `${nErr} pendientes` : 'Al día'}</small></button>
-        <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'C2 Proficiency' : 'DALF'} · 75 min</small></button>
+        <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'TOEFL completo · ~95 min' : 'DALF C1 completo · 4 h'}</small></button>
         <button class="tile ic-exam" onClick={() => setTab('res')}><b>Recursos</b><small>Diccionarios y nativos</small></button>
         <button class="tile ic-exam" onClick={() => go('diag')}><b>Diagnóstico</b><small>{st.diag[lang] ? 'Repetir' : '~25 min'}</small></button>
       </div>
@@ -403,5 +419,56 @@ function Resources({ lang }) {
         ))}
       </Card>
     </>
+  );
+}
+
+// Crea una tarea nueva con el formato exacto del examen (IA) y la lanza
+function GenTask({ lang, sec, lvl, start }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const go = async (task, name) => {
+    setBusy(task); setErr('');
+    try {
+      const L = lvl && lvl !== 'B1' ? lvl : 'C1';
+      const x = await genTask(lang, task, L);
+      const fix = (q) => (q || []).filter((y) => y.opts && y.opts[y.a] != null);
+      const base = { id: 'g' + uid(), lvl: L };
+      const item = {
+        ctw: { ...base, text: x.text },
+        daily: { ...base, kind: x.kind, text: x.text, qs: fix(x.qs) },
+        acad: { ...base, title: x.title, text: x.text, qs: fix(x.qs) },
+        choose: { ...base, prompt: x.prompt, opts: x.opts, a: x.a },
+        conv: { ...base, text: x.text, qs: fix(x.qs), dialog: true, plays: 1 },
+        ann: { ...base, text: x.text, qs: fix(x.qs), plays: 1 },
+        talk: { ...base, text: x.text, qs: fix(x.qs), plays: 1 },
+        build: { ...base, prompt: x.prompt, chunks: x.chunks, alts: [] },
+        email: { ...base, situation: x.situation, goals: x.goals, minutes: 7 },
+        discuss: { ...base, context: x.context, question: x.question, posts: x.posts, minutes: 10 },
+        repeat: { ...base, title: x.title, sentences: (x.sentences || []).slice(0, 7) },
+        interview: { ...base, title: x.title, questions: (x.questions || []).slice(0, 4) },
+        co_long: { ...base, title: x.title, text: x.text, qs: fix(x.qs), plays: 2, dialog: (x.text || '').trim().startsWith('—') },
+        co_court: { ...base, title: x.title, text: x.text, qs: fix(x.qs), plays: 1 },
+        ce: { ...base, title: x.title, text: x.text, qs: fix(x.qs) },
+        synth: { ...base, theme: x.theme, docs: x.docs, prompt: x.prompt, part: 'synth', min: 220, max: 240 },
+        essai: { ...base, theme: x.theme, docs: x.docs, prompt: x.prompt, part: 'essai', min: 250, max: 400 },
+        expose: { ...base, theme: x.theme, docs: x.docs, question: x.question },
+      }[task];
+      saveGenerated(lang, task, item);
+      const full = taskItems(lang, task).find((y) => y.id === lang + '-' + item.id);
+      start([{ kind: 'exam', title: sec.name + ' · ' + name + ' (nuevo)', items: [full] }], 'Práctica');
+    } catch (e) { setErr(e.message); }
+    setBusy('');
+  };
+  return (
+    <div class="gen">
+      <button class="more" onClick={() => setOpen(!open)}>{open ? 'Cerrar ▴' : '＋ Crear ejercicio nuevo con IA ▾'}</button>
+      {open && (
+        <div class="acts">
+          {sec.tasks.map(([t, n]) => <button class="act" disabled={!!busy} onClick={() => go(t, n)}><b>{busy === t ? 'Creando…' : n}</b><small>nuevo · {lvl && lvl !== 'B1' ? lvl : 'C1'}</small></button>)}
+        </div>
+      )}
+      <Err msg={err} />
+    </div>
   );
 }

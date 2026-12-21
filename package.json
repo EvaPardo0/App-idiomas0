@@ -1,0 +1,20 @@
+{
+  "name": "app-idiomas",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && touch docs/.nojekyll",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "preact": "^11.3.0",
+    "microsoft-cognitiveservices-speech-sdk": "^1.46.0"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "private": true,
+  "type": "module"
+}

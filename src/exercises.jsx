@@ -1,0 +1,498 @@
+// Ejercicios. Cada uno guarda sus propios intentos (nota 0-100) y llama a onNext({score, label}).
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { addAttempts, logError } from './store.js';
+import { review, isMature } from './srs.js';
+import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
+import { hasAI, checkAnswer, evalSpeech, ipaFor } from './ai.js';
+import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
+import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
+import { fmt, scoreColor } from './scoring.js';
+
+const Next = ({ onClick, label = 'Siguiente' }) => (
+  <button class="btn primary wide" onClick={onClick}>{label} →</button>
+);
+
+// ---------------- Vocabulario ----------------
+export function VocabItem({ lang, card, pool, diag, onNext }) {
+  const mode = diag ? 'ask' : isMature(card.id) ? 'type' : 'mc';
+  const [stage, setStage] = useState(mode); // ask → mc | type → done
+  const [ans, setAns] = useState('');
+  const [res, setRes] = useState(null);
+  const t0 = useRef(Date.now());
+  const opts = useMemo(() => {
+    const others = shuffle(pool.filter((c) => c.id !== card.id && c.def !== card.def)).slice(0, 3);
+    return shuffle([card, ...others]);
+  }, [card.id]);
+
+  const finish = (score, how) => {
+    const secs = (Date.now() - t0.current) / 1000;
+    if (score === 100 && secs > 12) score = 90; // has tardado: lo sabes, pero no con soltura
+    addAttempts([{ lang, branch: 'vocab', sub: card.topic, level: card.lvl, score, kind: diag ? 'diag' : 'vocab', ref: card.id }]);
+    review(card.id, score);
+    if (score < 80) logError({ lang, branch: 'vocab', sub: card.topic, text: card.t, fix: card.def, why: card.es });
+    setRes({ score, how, secs });
+    setStage('done');
+  };
+
+  return (
+    <Card>
+      <div class="meta"><Level name={card.lvl} /> {card.topic}</div>
+      {stage === 'type' ? (
+        <>
+          <div class="q">{card.def}</div>
+          <div class="hint">{card.es}</div>
+          <div class="ex">{card.ex.replace(new RegExp(card.t.replace(/^(to |un |une |le |la |les )/, '').split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i'), '_____')}</div>
+          <input class="inp" value={ans} onInput={(e) => setAns(e.target.value)} placeholder="Escribe el término" autoFocus onKeyDown={(e) => e.key === 'Enter' && finish(matchScore(ans, card.t), 'escrito')} />
+          <div class="row">
+            <button class="btn primary" onClick={() => finish(matchScore(ans, card.t), 'escrito')}>Comprobar</button>
+            <button class="btn ghost" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div class="term">{card.t} <span class="pos">{card.pos}</span></div>
+          <Listen text={card.t} lang={lang} slow={false} />
+          {stage === 'ask' && (
+            <>
+              <div class="hint">¿Sabes lo que significa?</div>
+              <div class="row">
+                <button class="btn primary" onClick={() => setStage('mc')}>Sí, lo sé</button>
+                <button class="btn ghost" onClick={() => finish(0, 'no lo conoce')}>No</button>
+              </div>
+            </>
+          )}
+          {stage === 'mc' && (
+            <div class="opts">
+              {opts.map((o) => (
+                <button class="opt" onClick={() => finish(o.id === card.id ? 100 : 0, 'opciones')}>{o.def}</button>
+              ))}
+              {!diag && <button class="btn ghost sm" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>}
+            </div>
+          )}
+        </>
+      )}
+      {stage === 'done' && (
+        <div class="result">
+          <div class="res-head">
+            <span class="res-n" style={{ color: scoreColor(res.score) }}>{res.score}%</span>
+            <span class="res-why">{res.score === 100 ? 'Correcto' : res.score >= 60 ? 'Casi: revisa la ortografía' : 'Fallo'} · {res.secs.toFixed(1)} s</span>
+          </div>
+          <div class="term sm">{card.t}</div>
+          <div>{card.def}</div>
+          <div class="hint">{card.es}</div>
+          <div class="ex">{card.ex} <Listen text={card.ex} lang={lang} label="Frase" /></div>
+          <Next onClick={() => onNext({ score: res.score, label: card.t })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Gramática ----------------
+export function GramItem({ lang, item, diag, onNext }) {
+  const [ans, setAns] = useState('');
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const opts = useMemo(() => (item.type === 'mc' ? shuffle(item.opts.map((o, i) => ({ o, i }))) : null), [item.id]);
+
+  const done = (score, why, given) => {
+    addAttempts([{ lang, branch: 'gram', sub: item.point, level: item.lvl, score, kind: diag ? 'diag' : 'gram', ref: item.id }]);
+    if (score < 80) logError({ lang, branch: 'gram', sub: item.point, text: given, fix: item.type === 'mc' ? item.opts[item.a] : [].concat(item.a)[0], why: item.exp });
+    setRes({ score, why });
+  };
+  const check = async () => {
+    let s = matchScore(ans, item.a);
+    if (s < 100 && hasAI() && norm(ans).length > 1) {
+      setBusy(true);
+      try {
+        const r = await checkAnswer(lang, item, ans);
+        setBusy(false);
+        return done(r.correct ? Math.max(s, r.score ?? 100) : Math.min(s || r.score || 0, 60), r.why, ans);
+      } catch (e) {
+        setBusy(false);
+      }
+    }
+    done(s, null, ans);
+  };
+
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> {item.point} · {item.type === 'fix' ? 'Corrige la frase' : item.type === 'fill' ? 'Completa' : 'Elige'}</div>
+      <div class="q">{item.q}</div>
+      {!res && item.type === 'mc' && (
+        <div class="opts">
+          {opts.map(({ o, i }) => (
+            <button class="opt" onClick={() => done(i === item.a ? 100 : 0, null, o)}>{o}</button>
+          ))}
+        </div>
+      )}
+      {!res && item.type !== 'mc' && (
+        <>
+          {item.type === 'fix' ? (
+            <textarea class="inp" rows="3" value={ans} onInput={(e) => setAns(e.target.value)} placeholder="Reescribe la frase corregida" />
+          ) : (
+            <input class="inp" value={ans} onInput={(e) => setAns(e.target.value)} placeholder="Tu respuesta" onKeyDown={(e) => e.key === 'Enter' && check()} />
+          )}
+          <div class="row">
+            <button class="btn primary" disabled={busy} onClick={check}>{busy ? 'Corrigiendo…' : 'Comprobar'}</button>
+            <button class="btn ghost" onClick={() => done(0, null, '(sin respuesta)')}>No lo sé</button>
+          </div>
+        </>
+      )}
+      {res && (
+        <div class="result">
+          <div class="res-head">
+            <span class="res-n" style={{ color: scoreColor(res.score) }}>{res.score}%</span>
+            <span class="res-why">{res.score >= 80 ? 'Correcto' : 'Incorrecto'}</span>
+          </div>
+          <div class="sol">{item.type === 'mc' ? item.opts[item.a] : [].concat(item.a).join('  ·  ')}</div>
+          {res.why && <div class="hint">{res.why}</div>}
+          <div class="exp">{item.exp}</div>
+          <Next onClick={() => onNext({ score: res.score, label: item.point })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Pronunciación ----------------
+function labelFrench(words, ipa) {
+  if (!ipa) return words;
+  const map = {};
+  for (const x of ipa) map[norm(x.w)] = x.ph;
+  return words.map((w) => {
+    const ph = map[norm(w.word)];
+    if (ph && ph.length === w.phonemes.length) return { ...w, phonemes: w.phonemes.map((p, i) => ({ ...p, ph: p.ph || ph[i] })) };
+    return w;
+  });
+}
+
+export function PronResult({ lang, r, reference }) {
+  const [sel, setSel] = useState(null);
+  const tips = PHONEMES[lang];
+  return (
+    <div class="result">
+      <Big value={r.pron} label="Pronunciación" />
+      <Bar label="Precisión (fonemas)" value={r.acc} />
+      <Bar label="Fluidez" value={r.flu} />
+      {reference && <Bar label="Completitud" value={r.comp} />}
+      {r.pros != null && <Bar label="Entonación y ritmo" value={r.pros} />}
+      <div class="words">
+        {r.words.map((w, i) => (
+          <span class={'w' + (sel === i ? ' sel' : '') + (w.err === 'Omission' ? ' omit' : '')} style={{ color: w.err === 'Omission' ? 'var(--mute)' : scoreColor(w.acc), borderColor: scoreColor(w.acc) }} onClick={() => setSel(sel === i ? null : i)}>
+            {w.word}
+            <small>{w.err === 'Omission' ? 'omitida' : Math.round(w.acc)}</small>
+          </span>
+        ))}
+      </div>
+      <div class="hint">Toca una palabra para ver la nota de cada fonema.</div>
+      {sel != null && r.words[sel] && (
+        <div class="phs">
+          <div class="row"><b>{r.words[sel].word}</b> <Listen text={r.words[sel].word} lang={lang} /></div>
+          {r.words[sel].phonemes.map((p) => {
+            const heard = p.heard && p.heard[0] && p.heard[0].ph !== p.ph && p.acc < 80 ? p.heard[0].ph : null;
+            const tip = tips[p.ph];
+            return (
+              <div class="ph">
+                <span class="ph-s" style={{ background: scoreColor(p.acc) }}>/{p.ph || '?'}/</span>
+                <span class="ph-n">{Math.round(p.acc)}</span>
+                <span class="ph-t">
+                  {heard && <b>Ha sonado como /{heard}/. </b>}
+                  {p.acc < 80 && tip ? tip.how : p.acc >= 80 ? 'Bien' : ''}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div class="row">
+        <button class="btn ghost sm" onClick={() => playBlob(r.wav)}>▶ Mi grabación</button>
+      </div>
+    </div>
+  );
+}
+
+function pronAttempts(lang, item, r, diag) {
+  const list = [{ lang, branch: 'pron', sub: 'Lectura', level: item.lvl, score: r.pron, kind: diag ? 'diag' : 'pron', ref: item.id }];
+  const det = (sub, score) => score != null && list.push({ lang, branch: 'pron', sub, score, detail: true });
+  det('Precisión', r.acc);
+  det('Fluidez de lectura', r.flu);
+  det('Entonación y ritmo', r.pros);
+  const per = {};
+  for (const w of r.words) if (w.err !== 'Omission') for (const p of w.phonemes) if (p.ph) (per[p.ph] = per[p.ph] || []).push(p.acc);
+  for (const [ph, l] of Object.entries(per)) det('ph:' + ph, l.reduce((a, b) => a + b, 0) / l.length);
+  addAttempts(list);
+}
+
+export function PronItem({ lang, item, diag, onNext }) {
+  const [rec, setRec] = useState(null);
+  const [lvl, setLvl] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState('');
+  const [best, setBest] = useState(null);
+  const [tries, setTries] = useState(0);
+  const ipa = useRef(null);
+  useEffect(() => {
+    if (lang === 'fr' && hasAI()) ipaFor(lang, item.text).then((x) => (ipa.current = x)).catch(() => {});
+  }, [item.id]);
+
+  if (!hasAzure()) return <Card><div class="q">{item.text}</div><Err msg="Para evaluar la pronunciación necesitas la clave gratuita de Azure Speech (Ajustes)." /><Next onClick={() => onNext(null)} label="Saltar" /></Card>;
+
+  const start = async () => {
+    setErr(''); setR(null);
+    try {
+      const c = await startAssessment({ lang, reference: item.text, onLevel: setLvl });
+      setRec(c);
+    } catch (e) { setErr(e.message || String(e)); }
+  };
+  const stop = async () => {
+    const c = rec; setRec(null); setBusy(true);
+    try {
+      let res = await c.stop();
+      if (res.empty) { setErr('No se ha detectado voz. Acércate al micro y vuelve a intentarlo.'); setBusy(false); return; }
+      if (lang === 'fr') res = { ...res, words: labelFrench(res.words, ipa.current) };
+      setR(res);
+      setTries((t) => t + 1);
+      // La primera lectura es la que cuenta para el nivel; los reintentos solo mejoran los fonemas
+      if (tries === 0) { pronAttempts(lang, item, res, diag); setBest(res.pron); }
+      else { pronAttempts(lang, { ...item, lvl: null }, res, diag); setBest((b) => Math.max(b, res.pron)); }
+    } catch (e) { setErr(e.message || String(e)); }
+    setBusy(false);
+  };
+
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Lee en voz alta{item.focus ? ' · foco ' + item.focus.map((f) => '/' + f + '/').join(' ') : ''}</div>
+      <div class="q big-q">{item.text}</div>
+      <Listen text={item.text} lang={lang} label="Nativo" />
+      <RecButton recording={!!rec} level={lvl} onStart={start} onStop={stop} disabled={busy} maxSecs={20} />
+      {busy && <div class="hint">Analizando el audio…</div>}
+      <Err msg={err} />
+      {r && <PronResult lang={lang} r={r} reference={item.text} />}
+      {r && (
+        <div class="row">
+          <button class="btn ghost" onClick={start}>Repetir</button>
+          <Next onClick={() => onNext({ score: best, label: item.text.slice(0, 30) + '…' })} />
+        </div>
+      )}
+      {r && tries > 1 && <div class="hint">Para la nota de nivel cuenta tu primera lectura. Los reintentos actualizan la nota de cada fonema.</div>}
+    </Card>
+  );
+}
+
+// ---------------- Fluidez (habla libre) ----------------
+function fluencyMetrics(lang, r) {
+  const words = r.words.filter((w) => w.err !== 'Insertion');
+  const n = words.length;
+  const speak = n ? words[n - 1].offset + words[n - 1].dur - words[0].offset : r.secs;
+  const mins = Math.max(speak, 1) / 60;
+  const wpm = n / mins;
+  let longPauses = 0;
+  for (let i = 1; i < n; i++) if (words[i].offset - (words[i - 1].offset + words[i - 1].dur) > 0.8) longPauses++;
+  const t = ' ' + norm(r.text) + ' ';
+  let fillers = 0;
+  for (const f of FILLERS[lang]) fillers += (t.match(new RegExp(' ' + f + ' ', 'g')) || []).length;
+  const [lo, hi] = lang === 'en' ? [130, 175] : [130, 185];
+  const rhythm = wpm >= lo && wpm <= hi ? 100 : Math.max(0, 100 - 1.6 * (wpm < lo ? lo - wpm : wpm - hi));
+  const pauses = Math.max(0, Math.min(100, (r.flu + Math.max(0, 100 - 12 * (longPauses / mins))) / 2));
+  const fill = Math.max(0, 100 - 15 * (fillers / mins));
+  return { wpm, longPauses, fillers, mins, speak, rhythm, pauses, fill };
+}
+
+export function FluItem({ lang, item, diag, onNext }) {
+  const [rec, setRec] = useState(null);
+  const [lvl, setLvl] = useState(0);
+  const [partial, setPartial] = useState('');
+  const [busy, setBusy] = useState('');
+  const [out, setOut] = useState(null);
+  const [err, setErr] = useState('');
+  if (!hasAzure()) return <Card><div class="q">{item.q}</div><Err msg="Para evaluar tu habla necesitas la clave gratuita de Azure Speech (Ajustes)." /><Next onClick={() => onNext(null)} label="Saltar" /></Card>;
+
+  const start = async () => {
+    setErr(''); setOut(null); setPartial('');
+    try { setRec(await startAssessment({ lang, reference: '', onLevel: setLvl, onPartial: setPartial })); } catch (e) { setErr(e.message || String(e)); }
+  };
+  const stop = async () => {
+    const c = rec; setRec(null); setBusy('Analizando el audio…');
+    try {
+      const r = await c.stop();
+      if (r.empty || r.words.length < 15) { setErr('Demasiado corto para evaluarlo: habla al menos 30–40 segundos.'); setBusy(''); return; }
+      const m = fluencyMetrics(lang, r);
+      let ai = null;
+      if (hasAI()) {
+        setBusy('Corrigiendo gramática y vocabulario…');
+        try { ai = await evalSpeech(lang, item.q, r.text, item.lvl === 'B2' ? 'C1' : 'C2'); } catch (e) { setErr('Corrección de IA no disponible: ' + e.message); }
+      }
+      const dims = [
+        ['Ritmo', m.rhythm], ['Pausas', m.pauses], ['Muletillas', m.fill], ['Pronunciación en habla', r.acc],
+        ...(r.pros != null ? [['Entonación', r.pros]] : []),
+        ...(ai ? [['Gramática hablada', ai.grammar], ['Vocabulario hablado', ai.vocab], ['Coherencia', ai.coherence]] : []),
+      ];
+      const score = dims.reduce((t, d) => t + d[1], 0) / dims.length;
+      addAttempts([
+        { lang, branch: 'flu', sub: 'Habla libre', level: item.lvl, score, kind: diag ? 'diag' : 'flu', ref: item.id },
+        ...dims.map(([sub, s]) => ({ lang, branch: 'flu', sub, score: s, detail: true })),
+      ]);
+      if (ai) for (const e of ai.errors || []) logError({ lang, branch: 'flu', sub: e.point, text: e.said, fix: e.fix, why: e.why });
+      setOut({ r, m, ai, dims, score });
+    } catch (e) { setErr(e.message || String(e)); }
+    setBusy('');
+  };
+
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Habla libre · 60–90 s</div>
+      <div class="q">{item.q}</div>
+      {!out && <RecButton recording={!!rec} level={lvl} onStart={start} onStop={stop} disabled={!!busy} maxSecs={120} />}
+      {rec && partial && <div class="partial">{partial}</div>}
+      {busy && <div class="hint">{busy}</div>}
+      {!hasAI() && !out && <div class="hint">Sin clave de Gemini solo se puntúan ritmo, pausas, muletillas y pronunciación.</div>}
+      <Err msg={err} />
+      {out && (
+        <div class="result">
+          <Big value={out.score} label="Fluidez" sub={`${Math.round(out.m.wpm)} palabras/min · ${out.m.longPauses} pausas largas · ${out.m.fillers} muletillas`} />
+          {out.dims.map(([l, v]) => <Bar label={l} value={v} />)}
+          <h4>Lo que dijiste</h4>
+          <div class="transcript">{out.r.text}</div>
+          {out.ai && out.ai.errors && out.ai.errors.length > 0 && (
+            <>
+              <h4>Errores</h4>
+              {out.ai.errors.map((e) => (
+                <div class="fix"><s>{e.said}</s> → <b>{e.fix}</b><div class="hint">{e.why}</div></div>
+              ))}
+            </>
+          )}
+          {out.ai && out.ai.upgrades && out.ai.upgrades.length > 0 && (
+            <>
+              <h4>Para sonar más nativa</h4>
+              {out.ai.upgrades.map((u) => <div class="fix">{u.said} → <b>{u.better}</b></div>)}
+            </>
+          )}
+          {out.ai && out.ai.model && (
+            <>
+              <h4>Versión modelo</h4>
+              <div class="transcript">{out.ai.model}</div>
+              <Listen text={out.ai.model} lang={lang} label="Escuchar versión modelo" />
+            </>
+          )}
+          <div class="row">
+            <button class="btn ghost sm" onClick={() => playBlob(out.r.wav)}>▶ Mi grabación</button>
+          </div>
+          <Next onClick={() => onNext({ score: out.score, label: 'Habla libre' })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Comprensión auditiva ----------------
+export function ListItem({ lang, item, diag, onNext }) {
+  const [plays, setPlays] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [ans, setAns] = useState({});
+  const [done, setDone] = useState(null);
+  const play = async () => {
+    setBusy(true);
+    await speak(item.text, lang, { rate: item.rate || 1 });
+    setBusy(false);
+    setPlays((p) => p + 1);
+  };
+  const submit = () => {
+    const ok = item.qs.filter((q, i) => ans[i] === q.a).length;
+    const score = (100 * ok) / item.qs.length;
+    addAttempts([{ lang, branch: 'list', sub: 'Comprensión', level: item.lvl, score, kind: diag ? 'diag' : 'list', ref: item.id }]);
+    setDone({ score, ok });
+  };
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Comprensión · máximo 2 escuchas · velocidad ×{item.rate || 1}</div>
+      <div class="row">
+        <button class="btn primary" disabled={busy || plays >= 2 || done} onClick={play}>{busy ? 'Reproduciendo…' : plays === 0 ? '▶ Escuchar' : plays === 1 ? '▶ Segunda escucha' : 'Sin más escuchas'}</button>
+      </div>
+      {plays > 0 &&
+        item.qs.map((q, i) => (
+          <div class="lq">
+            <div class="q sm">{i + 1}. {q.q}</div>
+            <div class="opts">
+              {q.opts.map((o, j) => (
+                <button class={'opt' + (ans[i] === j ? ' picked' : '') + (done ? (j === q.a ? ' right' : ans[i] === j ? ' wrong' : '') : '')} disabled={!!done} onClick={() => setAns({ ...ans, [i]: j })}>{o}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+      {plays > 0 && !done && <button class="btn primary wide" disabled={Object.keys(ans).length < item.qs.length} onClick={submit}>Corregir</button>}
+      {done && (
+        <div class="result">
+          <div class="res-head"><span class="res-n" style={{ color: scoreColor(done.score) }}>{Math.round(done.score)}%</span><span class="res-why">{done.ok}/{item.qs.length} correctas</span></div>
+          <h4>Transcripción</h4>
+          <div class="transcript">{item.text}</div>
+          <Next onClick={() => onNext({ score: done.score, label: 'Comprensión' })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function DictItem({ lang, item, diag, onNext }) {
+  const [plays, setPlays] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [ans, setAns] = useState('');
+  const [res, setRes] = useState(null);
+  const rate = item.lvl === 'C2' ? 1.15 : item.lvl === 'C1' ? 1.05 : 1;
+  const play = async () => { setBusy(true); await speak(item.text, lang, { rate }); setBusy(false); setPlays((p) => p + 1); };
+  const check = () => {
+    const r = dictationScore(ans, item.text);
+    addAttempts([{ lang, branch: 'list', sub: 'Dictado', level: item.lvl, score: r.score, kind: diag ? 'diag' : 'list', ref: item.id }]);
+    setRes(r);
+  };
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Dictado · escribe exactamente lo que oyes (máx. 3 escuchas)</div>
+      <button class="btn primary" disabled={busy || plays >= 3 || res} onClick={play}>{busy ? 'Reproduciendo…' : `▶ Escuchar (${plays}/3)`}</button>
+      {plays > 0 && !res && (
+        <>
+          <textarea class="inp" rows="3" value={ans} onInput={(e) => setAns(e.target.value)} placeholder="Escribe lo que oyes" />
+          <button class="btn primary wide" onClick={check}>Corregir</button>
+        </>
+      )}
+      {res && (
+        <div class="result">
+          <div class="res-head"><span class="res-n" style={{ color: scoreColor(res.score) }}>{Math.round(res.score)}%</span><span class="res-why">precisión por palabra</span></div>
+          <div class="words">
+            {res.marks.map((m) => <span class={'w ' + (m.ok ? 'ok' : 'bad')}>{m.w}{!m.ok && m.got && <small>{m.got}</small>}</span>)}
+          </div>
+          <Next onClick={() => onNext({ score: res.score, label: 'Dictado' })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Bloque: una lista de ejercicios seguidos ----------------
+export function Block({ lang, kind, items, pool, diag, title, onDone }) {
+  const [i, setI] = useState(0);
+  const [scores, setScores] = useState([]);
+  useEffect(() => {
+    if (!items.length) onDone([]);
+  }, []);
+  if (!items.length) return null;
+  const it = items[i];
+  const next = (r) => {
+    const s = r ? [...scores, r] : scores;
+    setScores(s);
+    if (i + 1 >= items.length) onDone(s);
+    else setI(i + 1);
+  };
+  const Comp = { vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem }[kind];
+  return (
+    <div>
+      <div class="block-h">
+        <span>{title}</span>
+        <span>{i + 1}/{items.length}</span>
+      </div>
+      <Progress i={i} n={items.length} />
+      <Comp key={kind + (it.id || i)} lang={lang} {...{ card: it, item: it }} pool={pool} diag={diag} onNext={next} />
+    </div>
+  );
+}

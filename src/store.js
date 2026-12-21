@@ -1,0 +1,95 @@
+// Estado persistente en localStorage. Todo vive en el dispositivo (exportable a JSON).
+import { useEffect, useState } from 'preact/hooks';
+
+const KEY = 'idiomas-v1';
+
+const empty = () => ({
+  settings: {
+    lang: 'en',
+    minutes: 20,
+    azureKey: '',
+    azureRegion: 'westeurope',
+    provider: 'gemini',
+    geminiKey: '',
+    geminiModel: 'gemini-3.8-flash',
+    geminiFast: 'gemini-3.5-flash-lite',
+    anthropicKey: '',
+    model: 'claude-sonnet-5-5',
+    fastModel: 'claude-haiku-5-5',
+    voiceEn: 'en-US-AvaNeural',
+    voiceFr: 'fr-FR-DeniseNeural',
+  },
+  attempts: [], // {id, ts, lang, branch, sub, level, score, kind, ref}
+  srs: {}, // cardId -> {due, ivl, ease, reps, lapses, last}
+  custom: { en: [], fr: [] }, // tarjetas añadidas por ti o generadas
+  errors: [], // {ts, lang, branch, sub, text, fix, why}
+  diag: { en: null, fr: null }, // fecha del último diagnóstico
+  ipaCache: {},
+  history: [], // instantáneas diarias de notas {day, lang, global, branches}
+});
+
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return empty();
+    const d = JSON.parse(raw);
+    const e = empty();
+    return { ...e, ...d, settings: { ...e.settings, ...(d.settings || {}) }, custom: { ...e.custom, ...(d.custom || {}) }, diag: { ...e.diag, ...(d.diag || {}) } };
+  } catch {
+    return empty();
+  }
+}
+
+let state = load();
+const subs = new Set();
+
+export const getState = () => state;
+export function update(fn) {
+  const next = typeof fn === 'function' ? fn(state) : fn;
+  state = { ...state, ...next };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch (e) {
+    console.warn('No se pudo guardar', e);
+  }
+  subs.forEach((s) => s(state));
+}
+export function useStore() {
+  const [s, set] = useState(state);
+  useEffect(() => {
+    subs.add(set);
+    return () => subs.delete(set);
+  }, []);
+  return s;
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+export function addAttempts(list) {
+  const ts = Date.now();
+  update((s) => ({ attempts: [...s.attempts, ...list.map((a) => ({ id: uid(), ts, ...a, score: Math.round(Math.max(0, Math.min(100, a.score))) }))] }));
+}
+
+export function logError(e) {
+  update((s) => ({ errors: [{ ts: Date.now(), ...e }, ...s.errors].slice(0, 400) }));
+}
+
+export function setSettings(patch) {
+  update((s) => ({ settings: { ...s.settings, ...patch } }));
+}
+
+export function exportData() {
+  const s = { ...state, settings: { ...state.settings, azureKey: '', anthropicKey: '', geminiKey: '' } };
+  return JSON.stringify(s, null, 1);
+}
+export function importData(text) {
+  const d = JSON.parse(text);
+  if (!d.attempts) throw new Error('Archivo no válido');
+  const keep = { azureKey: state.settings.azureKey, anthropicKey: state.settings.anthropicKey, geminiKey: state.settings.geminiKey };
+  update({ ...empty(), ...d, settings: { ...empty().settings, ...d.settings, ...keep } });
+}
+export function resetAll() {
+  const keep = state.settings;
+  state = empty();
+  update({ settings: keep });
+}

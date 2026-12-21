@@ -1,0 +1,93 @@
+import EN, { PHONEMES as PH_EN } from './content/en.js';
+import FR, { PHONEMES as PH_FR } from './content/fr.js';
+import { getState } from './store.js';
+
+const BASE = { en: EN, fr: FR };
+export const PHONEMES = { en: PH_EN, fr: PH_FR };
+export const LANG_NAME = { en: 'Inglés', fr: 'Francés' };
+
+export function content(lang) {
+  const c = BASE[lang];
+  const custom = getState().custom[lang] || [];
+  return { ...c, vocab: [...c.vocab, ...custom] };
+}
+
+export function norm(s) {
+  return (s || '')
+    .toLowerCase()
+    .replace(/[’`´]/g, "'")
+    .replace(/[.,;:!?¿¡"«»()…]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+const stripLead = (s) => s.replace(/^(to |a |an |the |un |une |le |la |les |l'|se |s')/, '').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+
+export function lev(a, b) {
+  const m = a.length, n = b.length;
+  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+
+// Nota de una respuesta escrita frente a varias soluciones (100 exacta, 70 errata leve, 0 si no)
+export function matchScore(answer, accepted) {
+  const a = norm(answer);
+  if (!a) return 0;
+  let best = 0;
+  for (const raw of [].concat(accepted)) {
+    for (const alt of raw.split('|')) {
+      const t = norm(alt);
+      if (a === t || stripLead(a) === stripLead(t)) return 100;
+      const dist = lev(stripLead(a), stripLead(t));
+      const len = stripLead(t).length;
+      if (dist <= 1 && len >= 5) best = Math.max(best, 75);
+      else if (dist <= 2 && len >= 9) best = Math.max(best, 60);
+    }
+  }
+  return best;
+}
+
+// Precisión de un dictado por palabras
+export function dictationScore(answer, ref) {
+  const a = norm(answer).split(' ').filter(Boolean);
+  const r = norm(ref).split(' ').filter(Boolean);
+  if (!a.length) return { score: 0, marks: r.map((w) => ({ w, ok: false })) };
+  // alineación por distancia de edición a nivel de palabra
+  const m = r.length, n = a.length;
+  const d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (r[i - 1] === a[j - 1] ? 0 : 1));
+  // reconstruir qué palabras de la referencia acertaste
+  const marks = [];
+  let i = m, j = n;
+  while (i > 0) {
+    if (j > 0 && d[i][j] === d[i - 1][j - 1] + (r[i - 1] === a[j - 1] ? 0 : 1)) {
+      marks.unshift({ w: r[i - 1], ok: r[i - 1] === a[j - 1], got: a[j - 1] });
+      i--; j--;
+    } else if (d[i][j] === d[i - 1][j] + 1) {
+      marks.unshift({ w: r[i - 1], ok: false });
+      i--;
+    } else j--;
+  }
+  const score = Math.max(0, 100 * (1 - d[m][n] / m));
+  return { score, marks };
+}
+
+export const shuffle = (arr) => {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+};
+export const pick = (arr, k) => shuffle(arr).slice(0, k);
+export const today = () => new Date().toISOString().slice(0, 10);
+
+export const FILLERS = {
+  en: ['um', 'uh', 'erm', 'er', 'like', 'you know', 'i mean', 'basically', 'kind of', 'sort of', 'actually', 'so yeah'],
+  fr: ['euh', 'ben', 'bah', 'du coup', 'en fait', 'genre', 'voilà', 'quoi', 'tu vois', 'bref', 'enfin'],
+};

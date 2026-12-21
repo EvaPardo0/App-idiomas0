@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f2a44" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="icon" href="icon-192.png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <title>Idiomas</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <div id="boot-err" style="display:none;padding:20px;font:14px system-ui;color:#b00"></div>
+    <script>
+      // Si algo falla al arrancar, mostrarlo en pantalla en vez de dejarla en blanco.
+      function showBootErr(m) {
+        var el = document.getElementById('boot-err');
+        el.style.display = 'block';
+        el.innerHTML = '';
+        el.appendChild(document.createTextNode('Error al cargar Idiomas: ' + m));
+        var b = document.createElement('button');
+        b.textContent = 'Limpiar caché y reintentar';
+        b.style.cssText = 'display:block;margin-top:14px;padding:10px 16px;font:inherit;border-radius:8px;border:1px solid #b00;background:#fff;color:#b00';
+        b.onclick = resetApp;
+        el.appendChild(b);
+      }
+      window.addEventListener('error', function (e) { if (!document.getElementById('app').children.length) showBootErr(e.message || String(e)); });
+      window.addEventListener('unhandledrejection', function (e) { if (!document.getElementById('app').children.length) showBootErr(String(e.reason)); });
+      setTimeout(function () {
+        if (document.getElementById('app').children.length) return;
+        var sc = document.querySelector('script[type=module][src]');
+        var src = sc ? sc.src : '';
+        fetch(src, { cache: 'no-store' })
+          .then(function (r) { showBootErr('no arrancó en 8 s (script ' + src.split('/').pop() + ': HTTP ' + r.status + ')'); })
+          .catch(function (e) { showBootErr('no arrancó en 8 s (script no accesible: ' + e + ')'); });
+      }, 8000);
+      // Botón para limpiar la caché de la app y reintentar.
+      function resetApp() {
+        var p = [];
+        if (navigator.serviceWorker) p.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+        if (window.caches) p.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+        Promise.all(p).then(function () { location.replace(location.pathname.replace(/\/?$/, '/') + '?r=' + Date.now()); });
+      }
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+    <script>
+      // Si GitHub Pages sirve la raíz del repo (código fuente) en vez de /docs, salta a la app compilada.
+      if (location.hostname.endsWith('github.io') && document.querySelector('script[src*="main.jsx"]'))
+        location.replace(location.pathname.replace(/\/?(index\.html)?$/, '/') + 'docs/');
+    </script>
+  </body>
+</html>

@@ -224,3 +224,15 @@ a.btn { text-decoration: none; } .btn.disabled { opacity: .45; pointer-events: n
 .chips, .tabs { scrollbar-width: none; }
 .chips button { padding: 9px 14px; font-size: 14px; }
 .psec .card.mod { margin-top: 10px; }
+
+/* Idioma: cada habilidad es una tarjeta con sus ejercicios */
+.card.skill { padding: 16px; border-top: 4px solid var(--tc, var(--acc2)); }
+.sk-vocab { --tc: #e0a100; } .sk-gram { --tc: #ec4899; } .sk-pron { --tc: #12a150; } .sk-flu { --tc: #7a5cff; } .sk-list { --tc: #0ea5e9; } .sk-write { --tc: #3c5bd6; }
+.skill .branch-name { font-size: 18px; }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.act { text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 14px; padding: 12px; font: inherit; display: flex; flex-direction: column; gap: 2px; min-height: 56px; justify-content: center; }
+.act b { font-size: 15px; } .act small { font-size: 12px; color: var(--mute); }
+.act:active { transform: scale(.98); background: color-mix(in srgb, var(--tc) 12%, var(--bg)); }
+.more { border: 0; background: none; color: var(--mute); font: inherit; font-size: 13px; padding: 10px 0 0; }
+.skill .card.mod { margin: 8px 0 0; box-shadow: none; background: var(--bg); }
+.lvl-pick { flex-wrap: wrap; }

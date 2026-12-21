@@ -1,6 +1,5 @@
 import { useState } from 'preact/hooks';
 import { useStore, setSettings } from './store.js';
-import { Home } from './views/home.jsx';
 import { Run } from './views/run.jsx';
 import { Practice } from './views/practice.jsx';
 import { Settings } from './views/settings.jsx';
@@ -40,13 +39,12 @@ export function App() {
         </div>}
       </header>
       <main>
-        {view === 'home' && <Home lang={lang} go={go} />}
-        {view === 'practice' && <Practice lang={lang} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
+        {(view === 'home' || view === 'practice') && <Practice key={lang} lang={lang} go={go} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
         {view === 'settings' && <Settings />}
         {view === 'profile' && <Profile openLang={(l) => { setSettings({ lang: l }); setView('home'); }} />}
       </main>
       <nav>
-        {[['home', 'Idioma'], ['practice', 'Practicar'], ['profile', 'Perfil'], ['settings', 'Ajustes']].map(([v, n]) => (
+        {[['home', 'Idioma'], ['profile', 'Perfil'], ['settings', 'Ajustes']].map(([v, n]) => (
           <button class={view === v ? 'on' : ''} onClick={() => setView(v)}>{n}</button>
         ))}
       </nav>

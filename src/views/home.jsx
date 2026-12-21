@@ -18,21 +18,28 @@ export function snapshot(lang) {
   update((s) => ({ history: [...s.history.filter((h) => !(h.day === day && h.lang === lang)), snap].slice(-800) }));
 }
 
-function Branch({ b }) {
+export function Branch({ b, actions, extra }) {
   const [open, setOpen] = useState(false);
   const nx = b.level.next;
   const groups = {};
   for (const d of b.details) (groups[d.group || 'Detalle'] = groups[d.group || 'Detalle'] || []).push(d);
   return (
-    <div class="branch">
+    <div class={'card skill sk-' + b.id}>
       <div class="branch-h" onClick={() => setOpen(!open)}>
-        <div class="branch-name">
-          <span class="chev">{open ? '▾' : '▸'}</span> {b.name}
-        </div>
+        <div class="branch-name">{b.name}</div>
         <Level name={b.level.name} />
         <span class="branch-n" style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</span>
       </div>
       <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
+      {actions && (
+        <div class="acts">
+          {actions.map(([t, d, fn]) => (
+            <button class="act" onClick={fn}><b>{t}</b>{d && <small>{d}</small>}</button>
+          ))}
+        </div>
+      )}
+      {extra}
+      <button class="more" onClick={() => setOpen(!open)}>{open ? 'Ocultar detalle ▴' : 'Ver mi detalle ▾'}</button>
       {open && (
         <div class="branch-body">
           <div class="next">{b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios</div>
@@ -55,7 +62,7 @@ function Branch({ b }) {
   );
 }
 
-export function Home({ lang, go }) {
+export function LangHeader({ lang, go }) {
   const st = useStore();
   const t = tree(st.attempts, lang);
   const hist = st.history.filter((h) => h.lang === lang).map((h) => h.global);
@@ -90,12 +97,6 @@ export function Home({ lang, go }) {
         </div>
         {due > 0 && <div class="hint">{due} tarjetas para repasar hoy.</div>}
       </Card>
-      <Card>
-        <h3>Ramas</h3>
-        {t.branches.map((b) => <Branch b={b} />)}
-
-      </Card>
-      {st.diag[lang] && <button class="btn ghost wide" onClick={() => go('diag')}>Repetir diagnóstico</button>}
     </div>
   );
 }

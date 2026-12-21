@@ -6,6 +6,7 @@ import { dictItems, errorCards, buildMock } from '../plan.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
+import { Branch, LangHeader } from './home.jsx';
 import { Theory } from '../theory.jsx';
 
 const MODS = [
@@ -22,7 +23,7 @@ const MODS = [
   ['flu', 'Fluidez', 'Habla libre 60–90 s'],
 ];
 
-export function Practice({ lang, start }) {
+export function Practice({ lang, start, go }) {
   const st = useStore();
   const c = content(lang);
   const [lvl, setLvl] = useState('');
@@ -58,34 +59,14 @@ export function Practice({ lang, start }) {
   }
   const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro C2' : 'Simulacro DALF', m.minutes); };
   const nErr = errorCards(lang, 99).length;
-  const SECTIONS = [
-    ['Hablar', [
-      ['conv', 'Conversación', 'Roles reales con IA', 'ic-talk', () => run('conv')],
-      ['flu', 'Habla libre', '60–90 s con nota', 'ic-talk', () => run('flu')],
-      ['pron', 'Pronunciación', 'Nota por fonema', 'ic-sound', () => run('pron')],
-      ['pair', 'Pares mínimos', 'ship / sheep…', 'ic-sound', () => run('pair')],
-      ['shadow', 'Shadowing', 'Escucha y repite', 'ic-sound', () => run('shadow')],
-      ['ph', 'Fonemas', 'Tu mapa de sonidos', 'ic-sound', () => setTab('ph')],
-    ]],
-    ['Escuchar', [
-      ['list', 'Comprensión', 'Audios con preguntas', 'ic-ear', () => run('list')],
-      ['dict', 'Dictado', 'Escribe lo que oyes', 'ic-ear', () => run('dict')],
-    ]],
-    ['Vocabulario', [
-      ['vocab', 'Tarjetas', 'Repaso espaciado', 'ic-word', () => run('vocab')],
-      ['bank', 'Banco', 'Todas las listas', 'ic-word', () => setTab('bank')],
-      ['mine', 'Mi vocabulario', 'Añadir y generar', 'ic-word', () => setTab('vocab')],
-    ]],
-    ['Gramática y escritura', [
-      ['gram', 'Gramática', 'Teoría y ejercicios', 'ic-gram', () => setTab('gram')],
-      ['write', 'Escribir', 'Redacciones con nota', 'ic-gram', () => run('write')],
-    ]],
-    ['Repasar y examen', [
-      ['err', 'Tus errores', nErr ? `${nErr} pendientes` : 'Al día', 'ic-err', () => (nErr ? run('err') : setTab('err'))],
-      ['mock', 'Simulacro', lang === 'en' ? 'C2 Proficiency · 75 min' : 'DALF · 75 min', 'ic-exam', mock],
-      ['res', 'Recursos', 'Diccionarios y nativos', 'ic-exam', () => setTab('res')],
-    ]],
-  ];
+  const ACTIONS = {
+    vocab: [['Tarjetas', 'repaso', () => run('vocab')], ['Banco', 'listas', () => setTab('bank')], ['Mis palabras', '', () => setTab('vocab')]],
+    gram: [['Teoría y ejercicios', 'por categoría', () => setTab('gram')], ['Mezcla rápida', '8 ejercicios', () => run('gram')]],
+    pron: [['Leer frases', '', () => run('pron')], ['Pares mínimos', '', () => run('pair')], ['Shadowing', '', () => run('shadow')], ['Fonemas', '', () => setTab('ph')]],
+    flu: [['Conversación', 'con IA', () => run('conv')], ['Habla libre', '60–90 s', () => run('flu')]],
+    list: [['Audios', 'preguntas', () => run('list')], ['Dictado', '', () => run('dict')]],
+    write: [['Escribir', 'redacción con nota', () => run('write')]],
+  };
   if (tab !== 'mods') {
     const TITLES = { ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
     return (
@@ -103,29 +84,27 @@ export function Practice({ lang, start }) {
       </div>
     );
   }
+  const t = tree(st.attempts, lang);
   return (
     <div>
+      <LangHeader lang={lang} go={go} />
       <div class="lvl-pick">
-        <span>Nivel</span>
+        <span>Nivel de los ejercicios</span>
         <div class="seg small">
           <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
           {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
         </div>
       </div>
-      {SECTIONS.map(([sec, tiles]) => (
-        <section class="psec">
-          <h3 class="psec-h">{sec}</h3>
-          <div class="tiles">
-            {tiles.map(([k, t, d, ic, fn]) => (
-              <button class={'tile ' + ic} onClick={fn}>
-                <b>{t}</b>
-                <small>{d}</small>
-              </button>
-            ))}
-          </div>
-          {sec === 'Escuchar' && hasAI() && <GenListen lang={lang} lvl={lvl} start={start} />}
-        </section>
+      {t.branches.map((b) => (
+        <Branch b={b} actions={ACTIONS[b.id]} extra={b.id === 'list' && hasAI() ? <GenListen lang={lang} lvl={lvl} start={start} /> : null} />
       ))}
+      <h3 class="psec-h">Repasar y examen</h3>
+      <div class="tiles">
+        <button class="tile ic-err" onClick={() => (nErr ? run('err') : setTab('err'))}><b>Tus errores</b><small>{nErr ? `${nErr} pendientes` : 'Al día'}</small></button>
+        <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'C2 Proficiency' : 'DALF'} · 75 min</small></button>
+        <button class="tile ic-exam" onClick={() => setTab('res')}><b>Recursos</b><small>Diccionarios y nativos</small></button>
+        <button class="tile ic-exam" onClick={() => go('diag')}><b>Diagnóstico</b><small>{st.diag[lang] ? 'Repetir' : '~25 min'}</small></button>
+      </div>
     </div>
   );
 }

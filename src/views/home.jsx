@@ -105,11 +105,6 @@ export function LangHeader({ lang, go }) {
   const todayN = st.attempts.filter((a) => a.lang === lang && !a.detail && new Date(a.ts).toISOString().slice(0, 10) === today()).length;
   return (
     <div>
-      {(!hasAzure() || !hasAI()) && (
-        <div class="warn-line" onClick={() => go('settings')}>
-          Faltan claves gratuitas ({[!hasAzure() && 'Azure', !hasAI() && 'Gemini'].filter(Boolean).join(' y ')}) para voz y correcciones · <b>Configurar →</b>
-        </div>
-      )}
       <Card class="lang-head">
         <div class="lh-row">
           <div class="lh-score" style={{ color: scoreColor(t.global) }} onClick={() => setChart(!chart)}>{fmt(t.global)}<Up d={deltaOf(t.global, prev && prev.global)} /></div>

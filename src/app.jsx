@@ -42,7 +42,7 @@ export function App() {
       <main>
         {(view === 'home' || view === 'practice') && <Practice key={lang} lang={lang} go={go} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
         {view === 'settings' && <Settings />}
-        {view === 'profile' && <Profile openLang={(l) => { setSettings({ lang: l }); setView('home'); }} />}
+        {view === 'profile' && <Profile openLang={(l) => { setSettings({ lang: l }); setView('home'); }} go={go} />}
       </main>
       <nav>
         {[['home', 'Idioma'], ['profile', 'Perfil'], ['settings', 'Ajustes']].map(([v, n]) => (

@@ -6,17 +6,24 @@ import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { useState } from 'preact/hooks';
 import { Bar, Card, Level, Ring, Big, Up } from '../ui.jsx';
 import { prevTree, deltaOf } from '../progress.js';
+import { hasAzure } from '../speech.js';
+import { hasAI } from '../ai.js';
 import { LANG_NAME } from '../util.js';
 import { Immersion, ExamPill, LangProgress } from './home.jsx';
 import { examEquivalent } from '../exams.js';
 
-export function Profile({ openLang }) {
+export function Profile({ openLang, go }) {
   useStore();
   const g = stats();
   const maxW = Math.max(g.goal, ...g.week.map((w) => w.xp));
   const st = useStore();
   return (
     <div>
+      {(!hasAzure() || !hasAI()) && (
+        <div class="warn-line" onClick={() => go('settings')}>
+          Faltan claves gratuitas ({[!hasAzure() && 'Azure', !hasAI() && 'Gemini'].filter(Boolean).join(' y ')}) para voz y correcciones · <b>Configurar →</b>
+        </div>
+      )}
       {['en', 'fr'].map((l) => {
         const t = tree(st.attempts, l);
         const prev = prevTree(st.attempts, l);

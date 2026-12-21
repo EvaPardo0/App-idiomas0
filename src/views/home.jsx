@@ -72,30 +72,23 @@ export function LangHeader({ lang, go }) {
   return (
     <div>
       {(!hasAzure() || !hasAI()) && (
-        <Card class="warn">
-          <b>Configura las claves gratuitas</b>
-          <div class="hint">{!hasAzure() && 'Azure Speech (pronunciación, fluidez y voz nativa). '}{!hasAI() && 'Gemini (corrección de habla libre y respuestas escritas).'}</div>
-          <button class="btn sm" onClick={() => go('settings')}>Ir a Ajustes</button>
-        </Card>
+        <div class="warn-line" onClick={() => go('settings')}>
+          Faltan claves gratuitas ({[!hasAzure() && 'Azure', !hasAI() && 'Gemini'].filter(Boolean).join(' y ')}) para voz y correcciones · <b>Configurar →</b>
+        </div>
       )}
-      <Card>
-        <div class="home-top">
-          <Big value={t.global} label={LANG_NAME[lang]} sub={t.global == null ? null : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'} />
-          <div class="home-lvl">
-            <div class="hint">Nivel</div>
-            <div class="cefr">{t.global == null ? '—' : t.level}</div>
-            <div class="hint">{t.evaluated}/{t.branches.length} habilidades</div>
+      <Card class="lang-head">
+        <div class="lh-row">
+          <div class="lh-score" style={{ color: scoreColor(t.global) }}>{fmt(t.global)}</div>
+          <div class="lh-mid">
+            <div class="lh-name">{LANG_NAME[lang]} {t.global != null && <Level name={t.level} />}</div>
+            <div class="hint">{t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'}{due > 0 ? ` · ${due} tarjetas para hoy` : ''}</div>
           </div>
         </div>
-        <Spark values={hist} />
-        <div class="row">
-          {!st.diag[lang] ? (
-            <button class="btn primary wide" onClick={() => go('diag')}>Hacer el diagnóstico inicial (~25 min)</button>
-          ) : (
-            <button class="btn primary wide" onClick={() => go('session')}>Sesión de hoy · {st.settings.minutes} min{todayN ? ` · llevas ${todayN}` : ''}</button>
-          )}
-        </div>
-        {due > 0 && <div class="hint">{due} tarjetas para repasar hoy.</div>}
+        {!st.diag[lang] ? (
+          <button class="btn primary wide" onClick={() => go('diag')}>Hacer el diagnóstico inicial (~25 min)</button>
+        ) : (
+          <button class="btn primary wide" onClick={() => go('session')}>Sesión de hoy · {st.settings.minutes} min{todayN ? ` · llevas ${todayN}` : ''}</button>
+        )}
       </Card>
     </div>
   );

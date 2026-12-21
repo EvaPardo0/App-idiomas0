@@ -4,7 +4,7 @@ import { useStore } from '../store.js';
 import { stats, milestoneState } from '../game.js';
 import { tree, fmt, scoreColor, BANDS } from '../scoring.js';
 import { useState } from 'preact/hooks';
-import { Bar, Card, Level, Ring } from '../ui.jsx';
+import { Bar, Card, Level, Ring, Big } from '../ui.jsx';
 import { LANG_NAME } from '../util.js';
 import { Immersion } from './home.jsx';
 
@@ -15,6 +15,30 @@ export function Profile({ openLang }) {
   const st = useStore();
   return (
     <div>
+      {['en', 'fr'].map((l) => {
+        const t = tree(st.attempts, l);
+        return (
+          <Card class="lang-card">
+            <div class="home-top" onClick={() => openLang(l)}>
+              <Big value={t.global} label={LANG_NAME[l]} sub={t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'} />
+              <div class="home-lvl">
+                <div class="hint">Nivel</div>
+                <div class="cefr">{t.global == null ? '—' : t.level}</div>
+                <div class="hint">{t.evaluated}/{t.branches.length} habilidades</div>
+              </div>
+            </div>
+            {t.branches.map((b) => (
+              <div class="mini-br">
+                <span>{b.name}</span>
+                <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
+                <b style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</b>
+                {b.score != null ? <Level name={b.level.name} /> : <span class="lvl">—</span>}
+              </div>
+            ))}
+            <button class="btn ghost wide" onClick={() => openLang(l)}>Practicar {LANG_NAME[l].toLowerCase()} →</button>
+          </Card>
+        );
+      })}
       <div class="stats">
         <Ring value={g.today} max={g.goal} label={<><b>{g.today}</b><small>/{g.goal} hoy</small></>} />
         <div class="stat"><b>{g.streak}</b><small>días de racha</small><small>mejor: {g.best}</small></div>
@@ -30,25 +54,7 @@ export function Profile({ openLang }) {
         </div>
       </div>
 
-      <Card>
-        <h3>Tus idiomas</h3>
-        {['en', 'fr'].map((l) => {
-          const t = tree(st.attempts, l);
-          return (
-            <div class="lang-row" onClick={() => openLang(l)}>
-              <div class="lang-top">
-                <b>{LANG_NAME[l]}</b>
-                <span class="lang-n" style={{ color: scoreColor(t.global) }}>{fmt(t.global)}</span>
-                {t.global != null && <Level name={t.level} />}
-              </div>
-              <div class="lang-br">
-                {t.branches.filter((b) => b.score != null).map((b) => <span>{b.name.split(' ')[0]} <b style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</b></span>)}
-                {t.global == null && <span class="hint">Sin datos aún</span>}
-              </div>
-            </div>
-          );
-        })}
-      </Card>
+
 
       <Immersion g={g} />
 

@@ -1,6 +1,10 @@
 import EN, { PHONEMES as PH_EN, THEORY as TH_EN, POINT_MAP as PM_EN } from './content/en.js';
 import FR, { PHONEMES as PH_FR, THEORY as TH_FR, POINT_MAP as PM_FR } from './content/fr.js';
 import { PAIRS as PAIRS_RAW } from './content/pairs.js';
+import { CONV as CONV_RAW, WRITE as WRITE_RAW, FUNC as FUNC_RAW } from './content/speaking.js';
+export const CONV = Object.fromEntries(Object.entries(CONV_RAW).map(([l, list]) => [l, list.map(([lvl, title, role, goal, opener], i) => ({ id: l + '-conv' + i, lvl, title, role, goal, opener }))]));
+export const WRITE = Object.fromEntries(Object.entries(WRITE_RAW).map(([l, list]) => [l, list.map(([lvl, type, task, min, max], i) => ({ id: l + '-w' + i, lvl, type, task, min, max }))]));
+const FUNC = Object.fromEntries(Object.entries(FUNC_RAW).map(([l, list]) => [l, list.map(([t, fn, use, es, ex, lvl], i) => ({ id: l + '-fn' + i, t, pos: fn, def: use, es, ex, lvl, topic: 'Frases para reuniones' }))]));
 export const PAIRS = Object.fromEntries(Object.entries(PAIRS_RAW).map(([l, list]) => [l, list.map(([a, b, lvl, pairs, tip], i) => ({ id: l + '-pair' + i, a, b, lvl, pairs, tip }))]));
 export const THEORY = { en: TH_EN, fr: TH_FR };
 export const POINT_MAP = { en: PM_EN, fr: PM_FR };
@@ -13,7 +17,7 @@ export const LANG_NAME = { en: 'Inglés', fr: 'Francés' };
 export function content(lang) {
   const c = BASE[lang];
   const custom = getState().custom[lang] || [];
-  return { ...c, vocab: [...c.vocab, ...custom] };
+  return { ...c, vocab: [...c.vocab, ...FUNC[lang], ...custom] };
 }
 
 export function norm(s) {

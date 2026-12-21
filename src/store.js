@@ -27,6 +27,7 @@ const empty = () => ({
   errors: [], // {ts, lang, branch, sub, text, fix, why}
   diag: { en: null, fr: null }, // fecha del último diagnóstico
   ipaCache: {},
+  immersion: [], // {ts, lang, min, type}
   history: [], // instantáneas diarias de notas {day, lang, global, branches}
 });
 
@@ -83,7 +84,8 @@ export function addAttempts(list) {
 }
 
 export function logError(e) {
-  update((s) => ({ errors: [{ ts: Date.now(), ...e }, ...s.errors].slice(0, 400) }));
+  if (!e.text || !e.fix || e.branch === 'vocab') return update((s) => ({ errors: [{ ts: Date.now(), ...e }, ...s.errors].slice(0, 400) }));
+  update((s) => ({ errors: [{ ts: Date.now(), id: 'err-' + uid(), card: true, ...e }, ...s.errors].slice(0, 400) }));
 }
 
 export function setSettings(patch) {

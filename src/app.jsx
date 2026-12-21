@@ -40,7 +40,7 @@ export function App() {
       </header>
       <main>
         {view === 'home' && <Home lang={lang} go={go} />}
-        {view === 'practice' && <Practice lang={lang} start={(blocks, title) => setRun({ blocks, title })} />}
+        {view === 'practice' && <Practice lang={lang} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
         {view === 'settings' && <Settings />}
       </main>
       <nav>

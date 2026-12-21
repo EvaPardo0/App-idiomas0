@@ -1,6 +1,6 @@
 // Construye la sesión diaria y el diagnóstico a partir de tus notas.
 import { getState } from './store.js';
-import { content, pick, shuffle, PAIRS } from './util.js';
+import { content, pick, shuffle, PAIRS, CONV, WRITE } from './util.js';
 import { tree, LEVELS, weakPhonemes } from './scoring.js';
 import { isDue, isNew } from './srs.js';
 
@@ -66,6 +66,9 @@ export function buildSession(lang, minutes = 20) {
     ? { kind: 'list', items: pick(c.listening.filter((l) => ll.includes(l.lvl)).length ? c.listening.filter((l) => ll.includes(l.lvl)) : c.listening, 1) }
     : { kind: 'dict', items: pick(dictItems(lang).filter((d) => ll.includes(d.lvl)), Math.round(3 * k)) };
 
+  // Tus errores pendientes (nuevos o que toca repasar)
+  const errs = errorCards(lang, Math.round(3 * k));
+
   const fl = targetLevels(br.flu);
   const flu = pick(c.fluency.filter((f) => fl.includes(f.lvl)).length ? c.fluency.filter((f) => fl.includes(f.lvl)) : c.fluency, 1);
 
@@ -79,7 +82,10 @@ export function buildSession(lang, minutes = 20) {
     { kind: 'pair', title: 'Pares mínimos', items: pair },
     { kind: 'pron', title: 'Pronunciación', items: pron },
     { kind: listen.kind, title: 'Comprensión auditiva', items: listen.items },
-    { kind: 'flu', title: 'Fluidez', items: flu },
+    { kind: 'err', title: 'Tus errores', items: errs },
+    day % 2 === 1 && CONV[lang].length
+      ? { kind: 'conv', title: 'Conversación', items: pick(CONV[lang].filter((x) => fl.includes(x.lvl)).length ? CONV[lang].filter((x) => fl.includes(x.lvl)) : CONV[lang], 1) }
+      : { kind: 'flu', title: 'Fluidez', items: flu },
   ].filter((b) => b.items.length);
 }
 
@@ -93,5 +99,31 @@ export function buildDiagnostic(lang) {
     { kind: 'dict', title: 'Diagnóstico · Dictado', items: ['B2', 'C1', 'C2'].map((L) => pick(dictItems(lang).filter((x) => x.lvl === L), 1)[0]) },
     { kind: 'pron', title: 'Diagnóstico · Pronunciación', items: per(c.pron, 1) },
     { kind: 'flu', title: 'Diagnóstico · Fluidez', items: pick(c.fluency.filter((f) => f.lvl === 'C1'), 1) },
+    { kind: 'write', title: 'Diagnóstico · Escritura (opcional)', items: pick(WRITE[lang].filter((w) => w.lvl === 'C1'), 1) },
   ];
+}
+
+export function errorCards(lang, n = 10) {
+  const st = getState();
+  const list = st.errors.filter((e) => e.lang === lang && e.card && e.id);
+  const due = list.filter((e) => !st.srs[e.id] || st.srs[e.id].due <= Date.now());
+  return due.sort((a, b) => (st.srs[a.id] ? 1 : 0) - (st.srs[b.id] ? 1 : 0)).slice(0, n);
+}
+
+// Simulacro de examen con el formato del C2 (Cambridge) o del DALF
+export function buildMock(lang) {
+  const c = content(lang);
+  const top = ['C1', 'C2'];
+  const kwt = c.grammar.filter((g) => g.point === (lang === 'en' ? 'Transformaciones (C2)' : 'Reformulation (C2)'));
+  return {
+    minutes: 75,
+    blocks: [
+      { kind: 'gram', title: lang === 'en' ? 'Use of English · gramática' : 'Structures de la langue', items: pick(c.grammar.filter((g) => top.includes(g.lvl) && g.type === 'mc'), 8) },
+      { kind: 'gram', title: lang === 'en' ? 'Use of English · transformaciones' : 'Reformulation', items: pick(kwt, 5) },
+      { kind: 'vocab', title: 'Léxico', items: pick(c.vocab.filter((v) => v.lvl === 'C2'), 10), pool: c.vocab },
+      { kind: 'list', title: lang === 'en' ? 'Listening' : 'Compréhension orale', items: pick(c.listening.filter((l) => top.includes(l.lvl)), 2) },
+      { kind: 'write', title: lang === 'en' ? 'Writing' : 'Production écrite', items: pick(WRITE[lang].filter((w) => w.lvl === 'C2'), 1) },
+      { kind: 'flu', title: lang === 'en' ? 'Speaking' : 'Production orale', items: pick(c.fluency.filter((f) => f.lvl === 'C2'), 1) },
+    ],
+  };
 }

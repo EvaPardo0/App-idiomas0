@@ -1,6 +1,6 @@
 // Inicio: árbol de notas del idioma, nivel CEFR y evolución.
 import { useEffect, useState } from 'preact/hooks';
-import { useStore, getState, update } from '../store.js';
+import { useStore, getState, update, uid } from '../store.js';
 import { tree, fmt, scoreColor, PASS, MIN_N } from '../scoring.js';
 import { Big, Bar, Card, Level, Spark, Ring } from '../ui.jsx';
 import { stats, milestoneState } from '../game.js';
@@ -114,6 +114,7 @@ export function Home({ lang, go }) {
         {t.branches.map((b) => <Branch b={b} />)}
         <div class="hint">Un nivel se da por conseguido cuando mantienes ≥{PASS} en ejercicios de ese nivel (mínimo {MIN_N} intentos). Las notas pesan más lo reciente.</div>
       </Card>
+      <Immersion lang={lang} g={g} />
       <Card>
         <h3>Hitos</h3>
         {milestoneState(g).map((m) => (
@@ -123,5 +124,22 @@ export function Home({ lang, go }) {
       </Card>
       {st.diag[lang] && <button class="btn ghost wide" onClick={() => go('diag')}>Repetir diagnóstico</button>}
     </div>
+  );
+}
+
+const IMM_TYPES = ['Podcast / radio', 'Serie / película', 'Lectura', 'Conversación real', 'Vídeo / YouTube', 'Clase'];
+function Immersion({ lang, g }) {
+  const st = useStore();
+  const [type, setType] = useState(IMM_TYPES[0]);
+  const add = (min) => update((s) => ({ immersion: [...(s.immersion || []), { id: uid(), ts: Date.now(), lang, min, type }] }));
+  const recent = (st.immersion || []).filter((x) => x.lang === lang).slice(-4).reverse();
+  return (
+    <Card>
+      <h3>Inmersión</h3>
+      <div class="hint">Apunta lo que escuchas, lees o hablas fuera de la app. Suma 1 XP por minuto (máx. 90 al día). Esta semana: <b>{g.immWeek} min</b>.</div>
+      <div class="chips" style={{ marginTop: '8px' }}>{IMM_TYPES.map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
+      <div class="row" style={{ marginTop: '0' }}>{[10, 20, 30, 45, 60].map((m) => <button class="btn sm" onClick={() => add(m)}>+{m} min</button>)}</div>
+      {recent.map((x) => <div class="hint">{new Date(x.ts).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {x.type} · {x.min} min</div>)}
+    </Card>
   );
 }

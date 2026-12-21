@@ -4,7 +4,7 @@ import { addAttempts, logError } from './store.js';
 import { review, isMature } from './srs.js';
 import { getState } from './store.js';
 import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
-import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage } from './ai.js';
+import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage, chatTurn, evalConversation, evalWriting } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
 import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
 import { fmt, scoreColor } from './scoring.js';
@@ -182,7 +182,12 @@ export function GramItem({ lang, item, diag, onNext }) {
 
   const done = (score, why, given) => {
     addAttempts([{ lang, branch: 'gram', sub: item.point, level: item.lvl, score, kind: diag ? 'diag' : 'gram', ref: item.id }]);
-    if (score < 80) logError({ lang, branch: 'gram', sub: item.point, text: given, fix: item.type === 'mc' ? item.opts[item.a] : [].concat(item.a)[0], why: item.exp });
+    if (score < 80) {
+      const right = item.type === 'mc' ? item.opts[item.a] : [].concat(item.a)[0];
+      const q = item.q.split('\n').pop().replace(/\s*\(.*?\)\s*$/, '');
+      const fill = (x) => (q.includes('___') ? q.replace('___', x) : x);
+      logError({ lang, branch: 'gram', sub: item.point, text: item.type === 'fix' ? item.q : fill(given || '…'), fix: item.type === 'fix' ? right : fill(right), why: item.exp });
+    }
     setRes({ score, why });
     sfx(score >= 95 ? 'great' : score >= 80 ? 'good' : 'bad');
   };
@@ -664,6 +669,218 @@ export function PairItem({ lang, item, diag, onNext }) {
   );
 }
 
+// ---------------- Conversación por voz con roles ----------------
+export function ConvItem({ lang, item, diag, onNext }) {
+  const [hist, setHist] = useState([{ who: 'ai', text: item.opener }]);
+  const [rec, setRec] = useState(null);
+  const [lvl, setLvl] = useState(0);
+  const [partial, setPartial] = useState('');
+  const [busy, setBusy] = useState('');
+  const [err, setErr] = useState('');
+  const [typed, setTyped] = useState('');
+  const [metrics, setMetrics] = useState([]);
+  const [out, setOut] = useState(null);
+  const endRef = useRef();
+  useEffect(() => { speak(item.opener, lang).catch(() => {}); }, []);
+  useEffect(() => { endRef.current && endRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [hist.length, busy]);
+  if (!hasAI()) return <Card><div class="q">{item.title}</div><Err msg="La conversación necesita la clave gratuita de Gemini (Ajustes)." /><Next onClick={() => onNext(null)} label="Saltar" /></Card>;
+
+  const reply = async (text, m) => {
+    const h = [...hist, { who: 'me', text }];
+    setHist(h);
+    if (m) setMetrics((x) => [...x, m]);
+    setBusy('Pensando…');
+    try {
+      const r = await chatTurn(lang, item, h);
+      setHist([...h, { who: 'ai', text: r }]);
+      setBusy('');
+      speak(r, lang).catch(() => {});
+    } catch (e) { setErr(e.message); setBusy(''); }
+  };
+  const start = async () => {
+    setErr(''); setPartial('');
+    try { setRec(await startAssessment({ lang, reference: '', onLevel: setLvl, onPartial: setPartial })); } catch (e) { setErr(e.message); }
+  };
+  const stop = async () => {
+    const c = rec; setRec(null); setBusy('Escuchando…');
+    try {
+      const r = await c.stop();
+      setBusy('');
+      if (r.empty || !r.text) return setErr('No se ha entendido nada; vuelve a intentarlo.');
+      reply(r.text, { acc: r.acc, flu: r.flu, pros: r.pros, n: r.words.length });
+    } catch (e) { setErr(e.message); setBusy(''); }
+  };
+  const finish = async () => {
+    setBusy('Evaluando la conversación…');
+    try {
+      const ev = await evalConversation(lang, item, hist);
+      const n = metrics.reduce((t, m) => t + m.n, 0) || 1;
+      const avg = (k) => (metrics.length ? metrics.reduce((t, m) => t + (m[k] ?? 0) * m.n, 0) / n : null);
+      const dims = [['Gramática hablada', ev.grammar], ['Vocabulario hablado', ev.vocab], ['Interacción', ev.interaction], ['Objetivo cumplido', ev.task]];
+      if (metrics.length) dims.push(['Pronunciación en habla', avg('acc')], ['Pausas', avg('flu')]);
+      const score = dims.reduce((t, d) => t + d[1], 0) / dims.length;
+      addAttempts([
+        { lang, branch: 'flu', sub: 'Conversación', level: item.lvl, score, kind: diag ? 'diag' : 'conv', ref: item.id },
+        ...dims.map(([sub, v]) => ({ lang, branch: 'flu', sub, score: v, detail: true })),
+      ]);
+      for (const e of ev.errors || []) logError({ lang, branch: 'flu', sub: e.point, text: e.said, fix: e.fix, why: e.why });
+      setOut({ ev, dims, score });
+      sfx(score >= 85 ? 'great' : score >= 70 ? 'good' : 'bad');
+    } catch (e) { setErr(e.message); }
+    setBusy('');
+  };
+  const myTurns = hist.filter((h) => h.who === 'me').length;
+
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> Conversación · {item.title}</div>
+      <div class="hint"><b>Tu objetivo:</b> {item.goal}</div>
+      <div class="chat">
+        {hist.map((h) => (
+          <div class={'msg ' + h.who}>
+            {h.text}
+            {h.who === 'ai' && <button class="mini" onClick={() => speak(h.text, lang)}>▶</button>}
+          </div>
+        ))}
+        {rec && partial && <div class="msg me partial">{partial}</div>}
+        {busy && <div class="hint">{busy}</div>}
+        <div ref={endRef} />
+      </div>
+      <Err msg={err} />
+      {!out && (
+        <>
+          {hasAzure() ? (
+            <RecButton recording={!!rec} level={lvl} onStart={start} onStop={stop} disabled={!!busy} maxSecs={90} />
+          ) : (
+            <div class="row">
+              <input class="inp" value={typed} onInput={(e) => setTyped(e.target.value)} placeholder="Sin Azure: escribe tu respuesta" />
+              <button class="btn primary" disabled={!typed || !!busy} onClick={() => { reply(typed); setTyped(''); }}>Enviar</button>
+            </div>
+          )}
+          <button class="btn ghost wide" disabled={myTurns < 3 || !!busy} onClick={finish}>{myTurns < 3 ? `Terminar y evaluar (mín. 3 turnos, llevas ${myTurns})` : 'Terminar y evaluar'}</button>
+        </>
+      )}
+      {out && (
+        <div class="result">
+          <Big value={out.score} label="Conversación" sub={out.ev.summary} />
+          {out.dims.map(([l, v]) => <Bar label={l} value={v} />)}
+          {out.ev.errors && out.ev.errors.length > 0 && (<><h4>Errores</h4>{out.ev.errors.map((e) => <div class="fix"><s>{e.said}</s> → <b>{e.fix}</b><div class="hint">{e.why}</div></div>)}</>)}
+          {out.ev.upgrades && out.ev.upgrades.length > 0 && (<><h4>Para sonar más nativa</h4>{out.ev.upgrades.map((u) => <div class="fix">{u.said} → <b>{u.better}</b></div>)}</>)}
+          <div class="hint">Los errores se han añadido a tus tarjetas de repaso.</div>
+          <Next onClick={() => onNext({ score: out.score, label: item.title })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Expresión escrita ----------------
+export function WriteItem({ lang, item, diag, onNext }) {
+  const key = 'draft-' + item.id;
+  const [txt, setTxt] = useState(() => { try { return localStorage.getItem(key) || ''; } catch { return ''; } });
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [out, setOut] = useState(null);
+  const words = txt.trim() ? txt.trim().split(/\s+/).length : 0;
+  const save = (v) => { setTxt(v); try { localStorage.setItem(key, v); } catch {} };
+  const go = async () => {
+    setBusy(true); setErr('');
+    try {
+      const ev = await evalWriting(lang, item, txt);
+      const lenPen = words < item.min * 0.8 ? 15 : words > item.max * 1.25 ? 8 : 0;
+      const dims = [['Contenido', ev.content], ['Organización', ev.organisation], ['Corrección', ev.language], ['Riqueza', ev.range], ['Registro', ev.register]];
+      const score = Math.max(0, dims.reduce((t, d) => t + d[1], 0) / dims.length - lenPen);
+      addAttempts([
+        { lang, branch: 'write', sub: item.type, level: item.lvl, score, kind: diag ? 'diag' : 'write', ref: item.id },
+        ...dims.map(([sub, v]) => ({ lang, branch: 'write', sub, score: v, detail: true })),
+      ]);
+      for (const e of ev.errors || []) logError({ lang, branch: 'write', sub: e.point, text: e.said, fix: e.fix, why: e.why });
+      try { localStorage.removeItem(key); } catch {}
+      setOut({ ev, dims, score, lenPen });
+      sfx(score >= 85 ? 'great' : score >= 70 ? 'good' : 'bad');
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Card>
+      <div class="meta"><Level name={item.lvl} /> {item.type} · {item.min}–{item.max} palabras</div>
+      <div class="q">{item.task}</div>
+      {!out && (
+        <>
+          <textarea class="inp write" rows="12" value={txt} onInput={(e) => save(e.target.value)} placeholder="Escribe aquí (se guarda solo)" />
+          <div class="row" style={{ justifyContent: 'space-between' }}>
+            <span class="hint" style={{ color: words < item.min ? 'var(--y)' : words > item.max ? 'var(--r)' : 'var(--g)' }}>{words} palabras</span>
+            <button class="btn primary" disabled={busy || words < 40 || !hasAI()} onClick={go}>{busy ? 'Corrigiendo…' : 'Entregar y corregir'}</button>
+          </div>
+          {!hasAI() && <div class="hint">Necesitas la clave de Gemini para la corrección.</div>}
+          <Err msg={err} />
+        </>
+      )}
+      {out && (
+        <div class="result">
+          <Big value={out.score} label="Expresión escrita" sub={out.ev.summary} />
+          {out.dims.map(([l, v]) => <Bar label={l} value={v} />)}
+          {out.lenPen > 0 && <div class="hint">−{out.lenPen} por extensión fuera de rango ({words} palabras).</div>}
+          {out.ev.errors && out.ev.errors.length > 0 && (<><h4>Errores</h4>{out.ev.errors.map((e) => <div class="fix"><s>{e.said}</s> → <b>{e.fix}</b><div class="hint">{e.why}</div></div>)}</>)}
+          {out.ev.upgrades && out.ev.upgrades.length > 0 && (<><h4>Para subir de nivel</h4>{out.ev.upgrades.map((u) => <div class="fix">{u.said} → <b>{u.better}</b></div>)}</>)}
+          {out.ev.model && (<><h4>Versión mejorada</h4><div class="transcript">{out.ev.model}</div></>)}
+          <Next onClick={() => onNext({ score: out.score, label: item.type })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+// ---------------- Tus errores como tarjetas ----------------
+export function ErrItem({ lang, item, onNext }) {
+  const [ans, setAns] = useState('');
+  const [res, setRes] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const check = async () => {
+    let sc = matchScore(ans, item.fix);
+    let why = null;
+    if (sc < 100 && hasAI() && ans.trim()) {
+      setBusy(true);
+      try {
+        const r = await checkAnswer(lang, { lvl: 'C1', q: 'Corrige el error de esta frase: ' + item.text, a: item.fix }, ans);
+        sc = r.correct ? Math.max(sc, r.score ?? 100) : Math.min(sc || r.score || 0, 60);
+        why = r.why;
+      } catch {}
+      setBusy(false);
+    }
+    review(item.id, sc);
+    addAttempts([{ lang, branch: item.branch === 'write' ? 'write' : item.branch === 'flu' ? 'flu' : 'gram', sub: item.branch === 'gram' ? item.sub : 'Corrección de errores', score: sc, kind: 'err', ref: item.id, detail: item.branch !== 'gram' }]);
+    sfx(sc >= 80 ? 'good' : 'bad');
+    setRes({ sc, why });
+  };
+  return (
+    <Card>
+      <div class="meta">Tu error · {item.sub || 'repaso'}</div>
+      <div class="hint">Lo dijiste o escribiste así. Corrígelo:</div>
+      <div class="q"><s class="bad-s">{item.text}</s></div>
+      {!res && (
+        <>
+          <textarea class="inp" rows="2" value={ans} onInput={(e) => setAns(e.target.value)} placeholder="Versión correcta" />
+          <div class="row">
+            <button class="btn primary" disabled={busy} onClick={check}>{busy ? 'Corrigiendo…' : 'Comprobar'}</button>
+            <button class="btn ghost" onClick={() => { setAns(''); review(item.id, 0); setRes({ sc: 0 }); }}>Ver solución</button>
+          </div>
+        </>
+      )}
+      {res && (
+        <div class="result">
+          <div class="res-head"><span class="res-n" style={{ color: scoreColor(res.sc) }}>{Math.round(res.sc)}%</span></div>
+          <div class="sol">{item.fix}</div>
+          {item.why && <div class="exp">{item.why}</div>}
+          {res.why && <div class="hint">{res.why}</div>}
+          <Listen text={item.fix} lang={lang} label="Escuchar" />
+          <Next onClick={() => onNext({ score: res.sc, label: 'error' })} />
+        </div>
+      )}
+    </Card>
+  );
+}
+
 // ---------------- Bloque: una lista de ejercicios seguidos ----------------
 export function Block({ lang, kind, items, pool, diag, title, onDone }) {
   const [i, setI] = useState(0);
@@ -690,7 +907,7 @@ export function Block({ lang, kind, items, pool, diag, title, onDone }) {
     if (i + 1 >= items.length) onDone(s);
     else setI(i + 1);
   };
-  const Comp = { shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
+  const Comp = { conv: ConvItem, write: WriteItem, err: ErrItem, shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
   return (
     <div>
       <div class="block-h">

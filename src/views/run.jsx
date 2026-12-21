@@ -9,7 +9,9 @@ import { stats } from '../game.js';
 import { sfx } from '../sound.js';
 import { useEffect } from 'preact/hooks';
 
-export function Run({ lang, blocks, diag, title, onExit }) {
+export function Run({ lang, blocks, diag, title, onExit, minutes }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { if (!minutes) return; const iv = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(iv); }, []);
   const st = useStore();
   const t0 = useMemo(() => Date.now(), []);
   const before = useMemo(() => tree(st.attempts, lang), []);
@@ -33,7 +35,7 @@ export function Run({ lang, blocks, diag, title, onExit }) {
       <div>
         <div class="run-h">
           <button class="btn ghost sm" onClick={() => { if (confirm('¿Salir? Lo que has hecho ya está puntuado.')) onExit(); }}>✕</button>
-          <span>{title} · bloque {bi + 1}/{blocks.length}</span>
+          <span>{title} · bloque {bi + 1}/{blocks.length}{minutes ? <Clock left={minutes * 60 - (now - t0) / 1000} /> : null}</span>
           {bi < blocks.length - 1 && <button class="btn ghost sm" onClick={() => onDone([])}>Saltar bloque</button>}
         </div>
         <Block key={bi} lang={lang} kind={b.kind} items={b.items} pool={b.pool} diag={diag} title={b.title} onDone={onDone} />
@@ -111,4 +113,10 @@ export function Run({ lang, blocks, diag, title, onExit }) {
 function Celebrate({ on }) {
   useEffect(() => { if (on) sfx('level'); }, []);
   return null;
+}
+
+function Clock({ left }) {
+  const l = Math.max(0, Math.round(left));
+  const m = Math.floor(l / 60), s = String(l % 60).padStart(2, '0');
+  return <b class={'clock' + (l < 300 ? ' low' : '')}> · {m}:{s}</b>;
 }

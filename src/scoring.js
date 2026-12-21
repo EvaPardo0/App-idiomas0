@@ -5,6 +5,7 @@ export const BRANCHES = [
   { id: 'pron', name: 'Pronunciación' },
   { id: 'flu', name: 'Fluidez' },
   { id: 'list', name: 'Comprensión auditiva' },
+  { id: 'write', name: 'Expresión escrita' },
 ];
 export const LEVELS = ['B1', 'B2', 'C1', 'C2'];
 export const PASS = 80; // nota mínima mantenida para dar un nivel por conseguido

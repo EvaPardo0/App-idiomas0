@@ -142,3 +142,34 @@ Devuelve {"score": 0-100 (uso correcto, natural y con el sentido adecuado; resta
     { fast: true, max: 500 }
   );
 }
+
+// Conversación con roles: siguiente réplica del personaje
+export async function chatTurn(lang, sc, history) {
+  const sys = `${sc.role}
+Habla SIEMPRE en ${LANG[lang]} natural y de nivel ${sc.lvl}, como un nativo real (contracciones, expresiones idiomáticas). Respuestas breves: 1–3 frases, y termina a menudo con una pregunta para que la alumna tenga que hablar. No corrijas errores ni salgas del personaje. Contexto: la alumna se llama Eva y su objetivo es: ${sc.goal}`;
+  const convo = history.map((h) => (h.who === 'ai' ? 'TÚ: ' : 'EVA: ') + h.text).join('\n');
+  return (await call(sys, `Conversación hasta ahora:\n${convo}\n\nEscribe solo tu siguiente réplica.`, { max: 300 })).trim().replace(/^TÚ:\s*/, '');
+}
+
+export function evalConversation(lang, sc, history) {
+  const convo = history.map((h) => (h.who === 'ai' ? 'INTERLOCUTOR: ' : 'EVA: ') + h.text).join('\n');
+  return json(
+    `Eres examinador de expresión oral de ${LANG[lang]} (Cambridge C2 / DALF). Evalúas SOLO las intervenciones de EVA (transcripción automática, ignora la puntuación). Estricto y concreto. Explicaciones en español.`,
+    `Situación: ${sc.title}. Objetivo de Eva: ${sc.goal}
+${convo}
+Devuelve {"grammar": 0-100, "vocab": 0-100, "interaction": 0-100 (reacciona, desarrolla, pregunta, gestiona la conversación), "task": 0-100 (cumple el objetivo), "errors": [{"said": "...", "fix": "...", "why": "...", "point": "..."}], "upgrades": [{"said": "...", "better": "..."}], "summary": "2 frases de valoración"}`,
+    { max: 2000 }
+  );
+}
+
+export function evalWriting(lang, task, text) {
+  return json(
+    `Eres examinador oficial de expresión escrita de ${LANG[lang]} (criterios Cambridge C1/C2 y DALF). Corriges a una hispanohablante. Estricto: un 90+ solo si es de nivel ${task.lvl} impecable. Explicaciones en español.`,
+    `Tarea (${task.type}, nivel ${task.lvl}, ${task.min}-${task.max} palabras): ${task.task}
+Texto:
+"""${text}"""
+Devuelve {"content": 0-100 (responde a la tarea), "organisation": 0-100 (estructura, cohesión, conectores), "language": 0-100 (gramática y precisión), "range": 0-100 (riqueza léxica y estructuras de nivel), "register": 0-100 (registro adecuado al tipo de texto),
+"errors": [{"said": "fragmento", "fix": "corrección", "why": "...", "point": "punto gramatical o léxico"}], "upgrades": [{"said": "...", "better": "expresión de nivel ${task.lvl}"}], "summary": "valoración en 2-3 frases", "model": "versión mejorada del texto, misma extensión aproximada"}`,
+    { max: 3500 }
+  );
+}

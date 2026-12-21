@@ -1,14 +1,17 @@
 // Práctica libre por módulo + gestión de vocabulario propio + registro de errores.
 import { useState } from 'preact/hooks';
 import { useStore, update, uid } from '../store.js';
-import { content, pick, shuffle, PAIRS, PHONEMES } from '../util.js';
-import { dictItems } from '../plan.js';
+import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE } from '../util.js';
+import { dictItems, errorCards, buildMock } from '../plan.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
 import { Theory } from '../theory.jsx';
 
 const MODS = [
+  ['conv', 'Conversación por voz', 'Roles reales: reuniones, negociación, entrevista MBA…'],
+  ['write', 'Expresión escrita', 'Redacciones corregidas con nota por criterio'],
+  ['err', 'Tus errores', 'Repasa lo que has fallado hasta dominarlo'],
   ['vocab', 'Vocabulario', 'Tarjetas con repetición espaciada'],
   ['gram', 'Gramática', 'Ejercicios por punto gramatical'],
   ['pron', 'Pronunciación', 'Lectura con nota por fonema'],
@@ -24,15 +27,35 @@ export function Practice({ lang, start }) {
   const c = content(lang);
   const [lvl, setLvl] = useState('');
   const [tab, setTab] = useState('mods');
+  const [chooser, setChooser] = useState(null);
   const byLvl = (l) => (lvl ? l.filter((x) => x.lvl === lvl) : l);
 
   const run = (kind) => {
-    const src = { shadow: c.pron, vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
-    const n = { shadow: 5, vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
-    const items = pick(byLvl(src), n);
+    const src = { conv: CONV[lang], write: WRITE[lang], err: errorCards(lang, 15), shadow: c.pron, vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
+    const n = { conv: 1, write: 1, err: 15, shadow: 5, vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
+    const pool = kind === 'err' ? src : byLvl(src);
+    const items = kind === 'conv' || kind === 'write' ? null : pick(pool, n);
+    if (!items) return setChooser(kind);
     start([{ kind, title: MODS.find((m) => m[0] === kind)[1], items, pool: c.vocab }], 'Práctica');
   };
 
+  if (chooser) {
+    const list = byLvl(chooser === 'conv' ? CONV[lang] : WRITE[lang]);
+    return (
+      <>
+        <button class="btn ghost sm" onClick={() => setChooser(null)}>← Volver</button>
+        <Card>
+          <h3>{chooser === 'conv' ? 'Elige una conversación' : 'Elige una tarea de escritura'}</h3>
+          {list.map((x) => (
+            <div class="vrow click" onClick={() => { setChooser(null); start([{ kind: chooser, title: chooser === 'conv' ? 'Conversación' : 'Expresión escrita', items: [x] }], 'Práctica'); }}>
+              <div><b>{x.title || x.type}</b> <Level name={x.lvl} /><div class="hint">{x.goal || x.task}</div></div>
+              <span>→</span>
+            </div>
+          ))}
+        </Card>
+      </>
+    );
+  }
   return (
     <div>
       <div class="tabs">
@@ -50,6 +73,12 @@ export function Practice({ lang, start }) {
             <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
             {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
           </div>
+          <Card class="mod mock">
+            <div onClick={() => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro C2' : 'Simulacro DALF', m.minutes); }} class="mod-in">
+              <div><b>Simulacro de examen {lang === 'en' ? 'C2 Proficiency' : 'DALF C1/C2'}</b><div class="hint">Gramática, transformaciones, léxico, audios, redacción y expresión oral · 75 min con cronómetro</div></div>
+              <span>→</span>
+            </div>
+          </Card>
           {hasAI() && <GenListen lang={lang} lvl={lvl} start={start} />}
           {MODS.map(([k, n, d]) => (
             <Card class="mod" >

@@ -319,8 +319,8 @@ export function PronResult({ lang, r, reference }) {
   );
 }
 
-function pronAttempts(lang, item, r, diag) {
-  const list = [{ lang, branch: 'pron', sub: 'Lectura', level: item.lvl, score: r.pron, kind: diag ? 'diag' : 'pron', ref: item.id }];
+function pronAttempts(lang, item, r, diag, shadow) {
+  const list = [{ lang, branch: 'pron', sub: shadow ? 'Shadowing' : 'Lectura', level: item.lvl, score: r.pron, kind: diag ? 'diag' : 'pron', ref: item.id }];
   const det = (sub, score) => score != null && list.push({ lang, branch: 'pron', sub, score, detail: true });
   det('Precisión', r.acc);
   det('Fluidez de lectura', r.flu);
@@ -364,8 +364,8 @@ export function PronItem({ lang, item, diag, onNext, shadow }) {
       sfx(res.pron >= 90 ? 'great' : res.pron >= 75 ? 'good' : 'bad');
       setTries((t) => t + 1);
       // La primera lectura es la que cuenta para el nivel; los reintentos solo mejoran los fonemas
-      if (tries === 0) { pronAttempts(lang, item, res, diag); setBest(res.pron); }
-      else { pronAttempts(lang, { ...item, lvl: null }, res, diag); setBest((b) => Math.max(b, res.pron)); }
+      if (tries === 0) { pronAttempts(lang, item, res, diag, shadow); setBest(res.pron); }
+      else { pronAttempts(lang, { ...item, lvl: null }, res, diag, shadow); setBest((b) => Math.max(b, res.pron)); }
     } catch (e) { setErr(e.message || String(e)); }
     setBusy(false);
   };
@@ -806,7 +806,7 @@ export function WriteItem({ lang, item, diag, onNext }) {
       const dims = [['Contenido', ev.content], ['Organización', ev.organisation], ['Corrección', ev.language], ['Riqueza', ev.range], ['Registro', ev.register]];
       const score = Math.max(0, dims.reduce((t, d) => t + d[1], 0) / dims.length - lenPen);
       addAttempts([
-        { lang, branch: 'write', abs: true, sub: item.type, level: item.lvl, score, kind: diag ? 'diag' : 'write', ref: item.id },
+        { lang, branch: 'write', abs: true, sub: 'Redacción libre', level: item.lvl, score, kind: diag ? 'diag' : 'write', ref: item.id },
         ...dims.map(([sub, v]) => ({ lang, branch: 'write', sub, score: v, detail: true })),
       ]);
       for (const e of ev.errors || []) logError({ lang, branch: 'write', sub: e.point, text: e.said, fix: e.fix, why: e.why });

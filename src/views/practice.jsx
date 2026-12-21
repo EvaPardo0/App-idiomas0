@@ -68,16 +68,28 @@ export function Practice({ lang, start, go }) {
     start([{ kind: 'exam', title: sec.name + ' · ' + sec.tasks.find(([t]) => t === task)[1], items }], 'Práctica');
   };
   const EXTRA_ACTS = {
-    list: [['Dictado', 'extra', () => run('dict')]],
-    write: [['Redacción libre', 'extra', () => run('write')]],
-    speak: [['Conversación con IA', 'extra', () => run('conv')], ['Habla libre', 'extra', () => run('flu')]],
+    list: [['Dictado', 'extra', () => run('dict'), ['Dictado']]],
+    write: [['Redacción libre', 'extra', () => run('write'), ['Redacción libre']]],
+    speak: [['Conversación con IA', 'extra', () => run('conv'), ['Conversación']], ['Habla libre', 'extra', () => run('flu'), ['Habla libre']]],
   };
   const ACTIONS = {
-    vocab: [['Tarjetas', 'repaso', () => run('vocab')], ['Banco', 'listas', () => setTab('bank')], ['Mis palabras', '', () => setTab('vocab')]],
-    gram: [['Teoría y ejercicios', 'por categoría', () => setTab('gram')], ['Mezcla rápida', '8 ejercicios', () => run('gram')]],
-    pron: [['Leer frases', '', () => run('pron')], ['Pares mínimos', '', () => run('pair')], ['Shadowing', '', () => run('shadow')], ['Fonemas', '', () => setTab('ph')]],
+    vocab: [
+      ['Tarjetas', 'repaso', () => run('vocab'), (b) => ({ score: b.score })],
+      ['Banco', 'listas', () => setTab('bank'), () => ({ label: `${Object.values(st.srs).filter((x) => x.ivl >= 21).length} dominadas de ${c.vocab.length}` })],
+      ['Mis palabras', '', () => setTab('vocab'), () => ({ label: `${(st.custom[lang] || []).length} palabras` })],
+    ],
+    gram: [
+      ['Teoría y ejercicios', 'por categoría', () => setTab('gram'), (b) => (b.subs.length ? { label: `más floja: ${b.subs[0].name}` } : null)],
+      ['Mezcla rápida', '8 ejercicios', () => run('gram'), (b) => ({ score: b.score })],
+    ],
+    pron: [
+      ['Leer frases', '', () => run('pron'), ['Lectura']],
+      ['Pares mínimos', '', () => run('pair'), ['Pares mínimos (oído)', 'Pares mínimos (voz)']],
+      ['Shadowing', '', () => run('shadow'), ['Shadowing']],
+      ['Fonemas', '', () => setTab('ph'), (b) => { const ph = b.details.filter((d) => d.name.startsWith('ph:')); return ph.length ? { label: `más flojo: /${ph[0].name.slice(3)}/ ${Math.round(ph[0].score)}` } : null; }],
+    ],
   };
-  for (const sec of ex.sections) ACTIONS[sec.id] = [...sec.tasks.map(([t, n]) => [n, `${taskItems(lang, t).length} ejercicios`, () => runTask(t)]), ...(EXTRA_ACTS[sec.id] || [])];
+  for (const sec of ex.sections) ACTIONS[sec.id] = [...sec.tasks.map(([t, n]) => [n, `${taskItems(lang, t).length} ejercicios`, () => runTask(t), [n, ...(t === 'synth' ? ['Synthèse'] : t === 'essai' ? ['Essai argumenté'] : t === 'expose' ? ['Exposé + entretien'] : t === 'discuss' ? ['Academic Discussion'] : [])]]), ...(EXTRA_ACTS[sec.id] || [])];
   if (tab !== 'mods') {
     const TITLES = { ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
     return (

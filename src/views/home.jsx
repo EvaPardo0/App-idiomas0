@@ -22,46 +22,40 @@ export function snapshot(lang) {
 import { pctToBand, pctToDalf } from '../exams.js';
 const eqOf = (b) => (b.lang === 'fr' ? `≈ ${pctToDalf(b.score).toFixed(1).replace('.', ',')}/25 en el DALF C1` : `≈ banda ${pctToBand(b.score)}/6 en el TOEFL`);
 export function Branch({ b, actions, extra }) {
-  const [open, setOpen] = useState(false);
-  const nx = b.level.next;
-  const groups = {};
-  for (const d of b.details) (groups[d.group || 'Detalle'] = groups[d.group || 'Detalle'] || []).push(d);
+  // nota de un tipo de ejercicio: media de sus subramas
+  const val = (subs) => {
+    if (!subs) return null;
+    if (typeof subs === 'function') return subs(b);
+    const l = [...b.subs, ...b.details].filter((x) => subs.includes(x.name));
+    return l.length ? { score: l.reduce((t, x) => t + x.score, 0) / l.length } : null;
+  };
   return (
     <div class={'card skill sk-' + b.id}>
-      <div class="branch-h" onClick={() => setOpen(!open)}>
+      <div class="branch-h">
         <div class="branch-name">{b.name}</div>
-        <Level name={b.level.name} />
+        {b.score != null && <Level name={b.level.name} />}
         <span class="branch-n" style={{ color: scoreColor(b.score) }}>{fmt(b.score)}</span>
       </div>
       <div class="bar-track"><div class="bar-fill" style={{ width: (b.score || 0) + '%', background: scoreColor(b.score) }} /></div>
+      {b.exam && b.score != null && <div class="exam-eq">{eqOf(b)}</div>}
       {actions && (
         <div class="acts">
-          {actions.map(([t, d, fn]) => (
-            <button class="act" onClick={fn}><b>{t}</b>{d && <small>{d}</small>}</button>
-          ))}
+          {actions.map(([t, d, fn, subs]) => {
+            const v = val(subs);
+            return (
+              <button class="act" onClick={fn}>
+                <span class="act-top"><b>{t}</b>{v && v.score != null && <span class="act-n" style={{ color: scoreColor(v.score) }}>{Math.round(v.score)}</span>}</span>
+                {v && v.score != null ? (
+                  <span class="act-bar"><span style={{ width: v.score + '%', background: scoreColor(v.score) }} /></span>
+                ) : (
+                  <small>{(v && v.label) || d || 'sin hacer'}</small>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
       {extra}
-      <button class="more" onClick={() => setOpen(!open)}>{open ? 'Ocultar detalle ▴' : 'Ver mi detalle ▾'}</button>
-      {open && (
-        <div class="branch-body">
-          {b.exam && b.score != null && <div class="exam-eq">{eqOf(b)}</div>}
-          <div class="next">{b.score == null ? 'Sin datos aún' : nx ? `${Math.ceil(nx.gap)} ${Math.ceil(nx.gap) === 1 ? 'punto' : 'puntos'} para ${nx.name}` : 'Nivel máximo'} · {b.n} ejercicios</div>
-          {b.level.per.some((p) => p.raw) && <h5>Acierto según dificultad del ejercicio</h5>}
-          {b.level.per.filter((p) => p.raw).map((p) => (
-            <Bar small label={'Ejercicios ' + p.L} value={p.score} right={`${fmt(p.score)} (${p.raw})`} />
-          ))}
-          {b.subs.length > 0 && <h5>{b.id === 'vocab' ? 'Temas' : b.id === 'gram' ? 'Puntos gramaticales' : 'Ejercicios'}</h5>}
-          {b.subs.map((s) => <Bar small label={s.name} value={s.score} right={`${fmt(s.score)} · últ. ${fmt(s.last)}`} />)}
-          {Object.entries(groups).map(([g, list]) => (
-            <>
-              <h5>{g}</h5>
-              {list.map((d) => <Bar small label={d.name.startsWith('ph:') ? '/' + d.name.slice(3) + '/' : d.name} value={d.score} right={`${fmt(d.score)} (${d.n})`} />)}
-            </>
-          ))}
-          {!b.n && <div class="hint">Todavía sin datos.</div>}
-        </div>
-      )}
     </div>
   );
 }

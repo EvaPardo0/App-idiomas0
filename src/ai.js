@@ -120,3 +120,25 @@ Devuelve [{"type": "mc|fill|fix", "q": "enunciado", "opts": ["..."] (solo mc), "
     { max: 2500 }
   );
 }
+
+// Genera un audio de comprensión nuevo (texto + preguntas) a tu nivel
+export function genListening(lang, level, topic) {
+  return json(
+    `Escribes ejercicios de comprensión oral de ${LANG[lang]} nivel ${level}, estilo Cambridge/DALF: lenguaje natural hablado, con matices, ironía o implícitos en C1–C2.`,
+    `Tema: ${topic || 'libre, interesante y variado (sociedad, ciencia, viajes, cultura, trabajo)'}.
+Escribe un monólogo o fragmento de conversación de ${level === 'C2' ? '110-140' : level === 'C1' ? '90-120' : '70-90'} palabras y 3 preguntas de opción múltiple (4 opciones, una correcta) que exijan entender detalles, opinión o significado implícito; al menos una sobre una expresión idiomática del texto.
+Devuelve {"text": "...", "qs": [{"q": "...", "opts": ["..."], "a": índice_correcto}]}`,
+    { max: 1500 }
+  );
+}
+
+// Corrige una frase escrita por ti usando una palabra o expresión
+export function checkUsage(lang, card, sentence) {
+  return json(
+    `Eres profesor de ${LANG[lang]} nivel C2. Evalúas si una frase usa correctamente una palabra o expresión. Estricto pero justo. Explicaciones en español.`,
+    `Palabra/expresión: "${card.t}" (${card.def}).
+Frase de la alumna: "${sentence}"
+Devuelve {"score": 0-100 (uso correcto, natural y con el sentido adecuado; resta por errores gramaticales), "verdict": "una frase", "fix": "versión corregida o mejorada"}`,
+    { fast: true, max: 500 }
+  );
+}

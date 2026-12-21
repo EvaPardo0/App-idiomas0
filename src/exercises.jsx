@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addAttempts, logError } from './store.js';
 import { review, isMature } from './srs.js';
 import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
-import { hasAI, checkAnswer, evalSpeech, ipaFor } from './ai.js';
+import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
 import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
 import { fmt, scoreColor } from './scoring.js';
@@ -18,7 +18,7 @@ const Next = ({ onClick, label = 'Siguiente' }) => (
 // ---------------- Vocabulario ----------------
 export function VocabItem({ lang, card, pool, diag, onNext }) {
   // Siempre directo a las opciones (con «No lo sé» disponible), también en el diagnóstico
-  const mode = !diag && isMature(card.id) ? 'type' : 'mc';
+  const mode = useMemo(() => (!diag && isMature(card.id) ? (hasAI() && Math.random() < 0.35 ? 'use' : 'type') : 'mc'), [card.id]);
   const [stage, setStage] = useState(mode); // ask → mc | type → done
   const [ans, setAns] = useState('');
   const [res, setRes] = useState(null);
@@ -45,7 +45,9 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
   return (
     <Card>
       <div class="meta"><Level name={card.lvl} /> {card.topic}</div>
-      {stage === 'type' ? (
+      {stage === 'use' ? (
+        <UseIt lang={lang} card={card} onScore={(sc) => finish(sc, 'frase propia')} />
+      ) : stage === 'type' ? (
         <>
           <div class="q">{card.def}</div>
           <div class="hint">{card.es}</div>
@@ -89,10 +91,47 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
           <div>{card.def}</div>
           <div class="hint">{card.es}</div>
           <div class="ex">{card.ex} <Listen text={card.ex} lang={lang} label="Frase" /></div>
+          <a class="btn ghost sm" href={`https://youglish.com/pronounce/${encodeURIComponent(card.t.replace(/^(to |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, ''))}/${lang === 'en' ? 'english/us' : 'french/fr'}`} target="_blank" rel="noopener">Nativos en vídeo</a>
           <Next onClick={() => onNext({ score: res.score, label: card.t })} />
         </div>
       )}
     </Card>
+  );
+}
+
+function UseIt({ lang, card, onScore }) {
+  const [txt, setTxt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [r, setR] = useState(null);
+  const [err, setErr] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try { const x = await checkUsage(lang, card, txt); setR(x); } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <div class="hint">Escribe una frase tuya usando:</div>
+      <div class="term">{card.t}</div>
+      <div class="hint">{card.es}</div>
+      {!r && (
+        <>
+          <textarea class="inp" rows="3" value={txt} onInput={(e) => setTxt(e.target.value)} placeholder="Tu frase" />
+          <div class="row">
+            <button class="btn primary" disabled={busy || txt.trim().split(' ').length < 4} onClick={go}>{busy ? 'Corrigiendo…' : 'Corregir'}</button>
+            <button class="btn ghost" onClick={() => onScore(0)}>No sé usarla</button>
+          </div>
+          <Err msg={err} />
+        </>
+      )}
+      {r && (
+        <div class="result">
+          <div class="hint">{r.verdict}</div>
+          {r.fix && <div class="fix"><b>{r.fix}</b></div>}
+          <button class="btn primary wide" onClick={() => onScore(r.score)}>Ver nota →</button>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -234,7 +273,8 @@ function pronAttempts(lang, item, r, diag) {
   addAttempts(list);
 }
 
-export function PronItem({ lang, item, diag, onNext }) {
+export function PronItem({ lang, item, diag, onNext, shadow }) {
+  const [shown, setShown] = useState(!shadow);
   const [rec, setRec] = useState(null);
   const [lvl, setLvl] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -275,7 +315,7 @@ export function PronItem({ lang, item, diag, onNext }) {
   return (
     <Card>
       <div class="meta"><Level name={item.lvl} /> Lee en voz alta{item.focus ? ' · foco ' + item.focus.map((f) => '/' + f + '/').join(' ') : ''}</div>
-      <div class="q big-q">{item.text}</div>
+      {shown ? <div class="q big-q">{item.text}</div> : <div class="q big-q hidden-txt">Escucha y repite sin leer · <button class="btn ghost sm" onClick={() => setShown(true)}>mostrar texto</button></div>}
       <Listen text={item.text} lang={lang} label="Nativo" />
       <RecButton recording={!!rec} level={lvl} onStart={start} onStop={stop} disabled={busy} maxSecs={20} />
       {busy && <div class="hint">Analizando el audio…</div>}
@@ -291,6 +331,8 @@ export function PronItem({ lang, item, diag, onNext }) {
     </Card>
   );
 }
+
+const ShadowItem = (p) => <PronItem {...p} shadow />;
 
 // ---------------- Fluidez (habla libre) ----------------
 function fluencyMetrics(lang, r) {
@@ -610,7 +652,7 @@ export function Block({ lang, kind, items, pool, diag, title, onDone }) {
     if (i + 1 >= items.length) onDone(s);
     else setI(i + 1);
   };
-  const Comp = { vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
+  const Comp = { shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
   return (
     <div>
       <div class="block-h">

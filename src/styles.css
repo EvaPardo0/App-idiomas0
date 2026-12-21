@@ -165,3 +165,6 @@ h5 { margin: 12px 0 4px; font-size: 12px; text-transform: uppercase; letter-spac
 .ph-cell { border: 2px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); padding: 10px 4px; display: flex; flex-direction: column; align-items: center; font: inherit; }
 .ph-cell b { font-size: 18px; } .ph-cell small { color: var(--mute); font-size: 12px; }
 .ph-big { font-size: 56px; font-weight: 800; text-align: center; color: var(--acc2); }
+.hidden-txt { color: var(--mute); font-size: 15px; }
+a.btn { text-decoration: none; } .btn.disabled { opacity: .45; pointer-events: none; }
+.res { display: block; text-decoration: none; color: var(--ink); padding: 10px 0; border-top: 1px solid var(--line); }

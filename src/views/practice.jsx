@@ -4,7 +4,7 @@ import { useStore, update, uid } from '../store.js';
 import { content, pick, shuffle, PAIRS, PHONEMES } from '../util.js';
 import { dictItems } from '../plan.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
-import { hasAI, genCards, genGrammar } from '../ai.js';
+import { hasAI, genCards, genGrammar, genListening } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
 import { Theory } from '../theory.jsx';
 
@@ -13,6 +13,7 @@ const MODS = [
   ['gram', 'Gramática', 'Ejercicios por punto gramatical'],
   ['pron', 'Pronunciación', 'Lectura con nota por fonema'],
   ['pair', 'Pares mínimos', 'Oído + voz: ship/sheep, rue/roue…'],
+  ['shadow', 'Shadowing', 'Escucha y repite sin leer: ritmo y entonación'],
   ['list', 'Comprensión', 'Audios con preguntas'],
   ['dict', 'Dictado', 'Escribe lo que oyes'],
   ['flu', 'Fluidez', 'Habla libre 60–90 s'],
@@ -26,8 +27,8 @@ export function Practice({ lang, start }) {
   const byLvl = (l) => (lvl ? l.filter((x) => x.lvl === lvl) : l);
 
   const run = (kind) => {
-    const src = { vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
-    const n = { vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
+    const src = { shadow: c.pron, vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
+    const n = { shadow: 5, vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
     const items = pick(byLvl(src), n);
     start([{ kind, title: MODS.find((m) => m[0] === kind)[1], items, pool: c.vocab }], 'Práctica');
   };
@@ -41,6 +42,7 @@ export function Practice({ lang, start }) {
         <button class={tab === 'vocab' ? 'on' : ''} onClick={() => setTab('vocab')}>Mi vocabulario</button>
         <button class={tab === 'gram' ? 'on' : ''} onClick={() => setTab('gram')}>Gramática</button>
         <button class={tab === 'err' ? 'on' : ''} onClick={() => setTab('err')}>Errores</button>
+        <button class={tab === 'res' ? 'on' : ''} onClick={() => setTab('res')}>Recursos</button>
       </div>
       {tab === 'mods' && (
         <>
@@ -48,6 +50,7 @@ export function Practice({ lang, start }) {
             <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
             {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
           </div>
+          {hasAI() && <GenListen lang={lang} lvl={lvl} start={start} />}
           {MODS.map(([k, n, d]) => (
             <Card class="mod" >
               <div onClick={() => run(k)} class="mod-in">
@@ -63,6 +66,7 @@ export function Practice({ lang, start }) {
       {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
       {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
       {tab === 'err' && <Errors lang={lang} st={st} />}
+      {tab === 'res' && <Resources lang={lang} />}
     </div>
   );
 }
@@ -234,6 +238,7 @@ function Bank({ lang, st, start }) {
                   <div>{v.def}</div>
                   <div class="ex">{v.ex}</div>
                   <Listen text={v.t} lang={lang} label="Término" slow={false} /> <Listen text={v.ex} lang={lang} label="Frase" />
+                  <a class="btn ghost sm" href={youglish(v.t, lang)} target="_blank" rel="noopener">Nativos en vídeo</a>
                 </div>
               )}
             </div>
@@ -287,5 +292,78 @@ function PhonemeLab({ lang, st, start }) {
         ))}
       </div>
     </Card>
+  );
+}
+
+function GenListen({ lang, lvl, start }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const [topic, setTopic] = useState('');
+  const go = async () => {
+    setBusy(true); setErr('');
+    try {
+      const L = lvl && lvl !== 'B1' ? lvl : 'C2';
+      const x = await genListening(lang, L, topic);
+      const item = { id: 'genL-' + uid(), lvl: L, rate: L === 'C2' ? 1.15 : L === 'C1' ? 1.05 : 1, text: x.text, qs: x.qs.filter((q) => q.opts && q.opts[q.a] != null) };
+      start([{ kind: 'list', title: 'Audio nuevo ' + L, items: [item] }], 'Práctica');
+    } catch (e) { setErr(e.message); }
+    setBusy(false);
+  };
+  return (
+    <Card class="mod">
+      <div class="mod-in" style={{ cursor: 'default' }}>
+        <div style={{ flex: 1 }}>
+          <b>Audio nuevo con IA</b>
+          <div class="hint">Comprensión ilimitada a tu nivel ({lvl && lvl !== 'B1' ? lvl : 'C2'}).</div>
+          <input class="inp" placeholder="Tema (opcional)" value={topic} onInput={(e) => setTopic(e.target.value)} />
+          <Err msg={err} />
+        </div>
+        <button class="btn primary sm" disabled={busy} onClick={go}>{busy ? '…' : 'Crear'}</button>
+      </div>
+    </Card>
+  );
+}
+
+export const youglish = (t, lang) => `https://youglish.com/pronounce/${encodeURIComponent(t.replace(/^(to |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, ''))}/${lang === 'en' ? 'english/us' : 'french/fr'}`;
+
+const RES = {
+  en: [
+    ['Cambridge C2 Proficiency: preparación y exámenes de muestra', 'https://www.cambridgeenglish.org/exams-and-tests/proficiency/preparation/', 'Formato oficial del C2 y modelos para practicar.'],
+    ['BBC Learning English', 'https://www.bbc.co.uk/learningenglish', 'Audios y vídeos cortos con transcripción.'],
+    ['YouGlish', 'https://youglish.com/english/us', 'Cualquier palabra pronunciada por nativos en vídeos reales.'],
+    ['Merriam-Webster', 'https://www.merriam-webster.com', 'Diccionario americano con pronunciación.'],
+    ['Cambridge Dictionary', 'https://dictionary.cambridge.org', 'Definiciones con nivel CEFR de cada acepción.'],
+    ['English Vocabulary Profile', 'https://www.englishprofile.org/wordlists/evp', 'Qué palabras y significados corresponden a cada nivel A1–C2.'],
+    ['TED Talks (con transcripción)', 'https://www.ted.com/talks', 'Escucha a velocidad real y practica shadowing.'],
+  ],
+  fr: [
+    ['DALF C1/C2: France Éducation International', 'https://www.france-education-international.fr/diplome/dalf', 'Información oficial y ejemplos de examen.'],
+    ['TV5Monde Apprendre', 'https://apprendre.tv5monde.com', 'Vídeos por nivel con ejercicios.'],
+    ['RFI Français facile', 'https://francaisfacile.rfi.fr', 'Noticias y audios adaptados.'],
+    ['YouGlish (francés)', 'https://youglish.com/french/fr', 'Pronunciación de nativos en vídeos reales.'],
+    ['CNRTL', 'https://www.cnrtl.fr', 'Diccionario de referencia, sinónimos y etimología.'],
+    ['Le Conjugueur (Le Figaro)', 'https://leconjugueur.lefigaro.fr', 'Conjugación completa, incluidos subjuntivo y passé simple.'],
+    ['France Culture (podcasts)', 'https://www.radiofrance.fr/franceculture', 'Francés culto y rápido, ideal para C2.'],
+  ],
+};
+
+function Resources({ lang }) {
+  const [q, setQ] = useState('');
+  return (
+    <>
+      <Card>
+        <h3>¿Cómo lo dicen los nativos?</h3>
+        <div class="row" style={{ marginTop: '0' }}>
+          <input class="inp" placeholder="Palabra o expresión" value={q} onInput={(e) => setQ(e.target.value)} />
+          <a class={'btn primary' + (q.trim() ? '' : ' disabled')} href={q.trim() ? youglish(q.trim(), lang) : undefined} target="_blank" rel="noopener">Buscar</a>
+        </div>
+      </Card>
+      <Card>
+        <h3>Recursos recomendados</h3>
+        {RES[lang].map(([t, u, d]) => (
+          <a class="res" href={u} target="_blank" rel="noopener"><b>{t}</b><div class="hint">{d}</div></a>
+        ))}
+      </Card>
+    </>
   );
 }

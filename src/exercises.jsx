@@ -8,7 +8,7 @@ import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
 import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage, chatTurn, evalConversation, evalWriting } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
 import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
-import { fmt, scoreColor, isBeginner } from './scoring.js';
+import { fmt, scoreColor } from './scoring.js';
 import { xpOf } from './game.js';
 import { Theory } from './theory.jsx';
 import { EXAM_COMPONENTS } from './examItems.jsx';
@@ -69,10 +69,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
     // Solo penaliza la lentitud al escribir la palabra (en opciones necesitas leer con calma)
     const slow = score === 100 && how === 'escrito' && secs > 25;
     if (slow) score = 90; // has tardado: lo sabes, pero no con soltura
-    // En idiomas que empiezas (italiano…), reconocer entre opciones es fácil por los cognados con el español: cuenta un nivel menos
-    const DOWN = { A2: 'A1', B1: 'A2', B2: 'B1', C1: 'B2', C2: 'C1' };
-    const lv = isBeginner(lang) && (how === 'opciones' || how === 'contexto') ? DOWN[card.lvl] || card.lvl : card.lvl;
-    addAttempts([{ lang, branch: 'vocab', sub: card.topic, level: lv, score, kind: diag ? 'diag' : 'vocab', ref: card.id }]);
+    addAttempts([{ lang, branch: 'vocab', sub: card.topic, level: card.lvl, score, kind: diag ? 'diag' : 'vocab', ref: card.id }]);
     review(card.id, score);
     if (score < 80) logError({ lang, branch: 'vocab', sub: card.topic, text: card.t, fix: card.def, why: card.es });
     setRes({ score, how, secs, slow });

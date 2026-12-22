@@ -94,13 +94,7 @@ export function tree(attempts, lang, until = Infinity) {
   const examB = branches.filter((b) => b.exam);
   const withData = branches.filter((b) => b.score != null);
   const examData = examB.filter((b) => b.score != null);
-  // En idiomas que empiezas: la pronunciación no puede subirte «Mi nivel» por encima de lo que sabes del idioma
-  // (un hispanohablante pronuncia bien el italiano sin saber italiano) y la gramática pesa doble.
-  const beg = isBeginner(lang);
-  const rest = withData.filter((b) => b.id !== 'pron').map((b) => b.score);
-  const val = (b) => (beg && b.id === 'pron' && rest.length ? Math.min(b.score, Math.max(...rest)) : b.score);
-  const wt = (b) => (beg && b.id === 'gram' ? 2 : 1);
-  const global = withData.length ? withData.reduce((t, b) => t + val(b) * wt(b), 0) / withData.reduce((t, b) => t + wt(b), 0) : null;
+  const global = withData.length ? withData.reduce((t, b) => t + b.score, 0) / withData.length : null;
   const exam = examData.length ? examData.reduce((t, b) => t + b.score, 0) / examData.length : null;
   const g = bandOf(global);
   const ge = bandOf(exam);

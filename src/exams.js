@@ -22,6 +22,24 @@ export const EXAMS = {
       { id: 'speak', name: 'Production orale', tasks: [['expose', 'Exposé + entretien']] },
     ],
   },
+  it: {
+    name: 'CILS',
+    sections: [
+      { id: 'list', name: 'Ascolto', tasks: [] },
+      { id: 'read', name: 'Lettura', tasks: [] },
+      { id: 'write', name: 'Scrittura', tasks: [] },
+      { id: 'speak', name: 'Parlato', tasks: [] },
+    ],
+  },
+  ar: {
+    name: 'Secciones',
+    sections: [
+      { id: 'list', name: 'Comprensión oral', tasks: [] },
+      { id: 'read', name: 'Comprensión escrita', tasks: [] },
+      { id: 'write', name: 'Expresión escrita', tasks: [] },
+      { id: 'speak', name: 'Expresión oral', tasks: [] },
+    ],
+  },
 };
 export const EXTRAS = [
   { id: 'vocab', name: 'Vocabulario' },
@@ -42,6 +60,7 @@ export const pctToDalf = (p) => (p == null ? null : p >= 80 ? Math.min(25, 12.5 
 
 export function examEquivalent(lang, t) {
   const secs = t.branches.filter((b) => b.exam);
+  if (lang !== 'en' && lang !== 'fr') return { label: null, per: secs.map((b) => [b.name, '—']) };
   if (lang === 'en') {
     const per = secs.map((b) => ({ name: b.name, v: pctToBand(b.score) }));
     const done = per.filter((x) => x.v != null);

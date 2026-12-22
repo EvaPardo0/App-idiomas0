@@ -23,7 +23,7 @@ export function Big({ value, label, sub }) {
   const v = useCount(value);
   return (
     <div class="big">
-      <div class="big-n" style={{ color: scoreColor(value) }}>
+      <div class="big-n" style={{ color: value == null ? "var(--mute)" : "var(--acc2)" }}>
         {fmt(v)}
         {value != null && <span class="pct">%</span>}
       </div>
@@ -68,8 +68,9 @@ export function Listen({ text, lang, rate = 1, label = 'Escuchar', slow = true }
   );
 }
 
-export function Card({ children, class: c }) {
-  return <div class={'card ' + (c || '')}>{children}</div>;
+export function Card({ children, class: c, style }) {
+  return <div class={'card ' + (c || '')} style={style}>{children}</div>;
+
 }
 
 export function Progress({ i, n }) {
@@ -168,5 +169,20 @@ export function ProgressChart({ series, h = 150 }) {
       <text x={w - 4} y={h - 4} class="pc-t" text-anchor="end">{pts[pts.length - 1].label}</text>
       <text x={X(pts.length - 1) - 4} y={Y(pts[pts.length - 1].v) - 7} class="pc-v" text-anchor="end">{Math.round(pts[pts.length - 1].v)}</text>
     </svg>
+  );
+}
+
+// Anillo con la nota dentro (diseño de anillos)
+export function SRing({ v, size = 58, stroke = 7, color = 'var(--acc2)', track = 'var(--tint)', fs = 18, sub, ink, onDark }) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const has = v != null;
+  return (
+    <div class="sring" style={{ width: size + 'px', height: size + 'px' }}>
+      <svg width={size} height={size} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={has || onDark ? track : '#EEEEF2'} stroke-width={stroke} />
+        {has && <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} stroke-width={stroke} stroke-linecap="round" stroke-dasharray={`${(c * Math.min(100, v)) / 100} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} style={{ transition: 'stroke-dasharray .6s' }} />}
+      </svg>
+      <div style={{ fontSize: fs + 'px', color: has ? ink || 'inherit' : onDark ? ink : '#8A8FA0', opacity: !has && onDark ? 0.85 : 1 }}>{has ? Math.round(v) : '—'}{sub && <small>{sub}</small>}</div>
+    </div>
   );
 }

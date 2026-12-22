@@ -1,4 +1,5 @@
-import { useState } from 'preact/hooks';
+import { useState, useEffect } from 'preact/hooks';
+import { applyTheme } from './themes.js';
 import { useStore, setSettings } from './store.js';
 import { Run } from './views/run.jsx';
 import { Practice } from './views/practice.jsx';
@@ -12,6 +13,7 @@ export function App() {
   const lang = st.settings.lang;
   const [view, setView] = useState('home');
   const [run, setRun] = useState(null); // {blocks, diag, title}
+  useEffect(() => applyTheme(lang), [lang]);
 
   const go = (v) => {
     if (v === 'session') setRun({ blocks: buildSession(lang, st.settings.minutes), title: 'Sesión de hoy' });
@@ -31,14 +33,11 @@ export function App() {
 
   return (
     <div class="app">
-      <header>
-        <div class="brand"><span>Idiomas</span><small onClick={() => setView('profile')}>{stats().streak} {stats().streak === 1 ? 'día' : 'días'} · Nv. {stats().level.lvl}</small></div>
-        {(view === 'home' || view === 'practice') && <div class="seg">
-          {['en', 'fr'].map((l) => (
-            <button class={lang === l ? 'on' : ''} onClick={() => setSettings({ lang: l })}>{l === 'en' ? 'Inglés · US' : 'Francés · FR'}</button>
-          ))}
-        </div>}
-      </header>
+      {view !== 'home' && view !== 'practice' && (
+        <header>
+          <div class="brand"><span>{view === 'profile' ? 'Perfil' : 'Ajustes'}</span><small>{stats().streak} {stats().streak === 1 ? 'día' : 'días'} · Nv. {stats().level.lvl}</small></div>
+        </header>
+      )}
       <main>
         {(view === 'home' || view === 'practice') && <Practice key={lang} lang={lang} go={go} start={(blocks, title, minutes) => setRun({ blocks, title, minutes })} />}
         {view === 'settings' && <Settings />}

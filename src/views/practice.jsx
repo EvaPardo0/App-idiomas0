@@ -1,13 +1,13 @@
 // Práctica libre por módulo + gestión de vocabulario propio + registro de errores.
 import { useState } from 'preact/hooks';
 import { useStore, update, uid } from '../store.js';
-import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE } from '../util.js';
+import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE, READY } from '../util.js';
 import { dictItems, errorCards, buildMock, pickTask } from '../plan.js';
 import { EXAMS, SHORT, saveGenerated, taskItems } from '../exams.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
-import { Branch, LangHeader } from './home.jsx';
+import { Branch, LangHeader, RingTiles } from './home.jsx';
 import { prevTree } from '../progress.js';
 import { Theory } from '../theory.jsx';
 
@@ -26,6 +26,25 @@ const MODS = [
 ];
 
 export function Practice({ lang, start, go }) {
+  if (!READY.includes(lang)) return <Soon lang={lang} go={go} />;
+  return <PracticeReady lang={lang} start={start} go={go} />;
+}
+
+function Soon({ lang, go }) {
+  const st = useStore();
+  const t = tree(st.attempts, lang);
+  return (
+    <div>
+      <LangHeader lang={lang} go={go} />
+      <div class="sec-h"><h3>Día a día</h3></div>
+      <RingTiles branches={t.branches.filter((b) => !b.exam)} actions={{}} soon />
+      <div class="sec-h"><h3>{EXAMS[lang].name}</h3><small>4 secciones</small></div>
+      <RingTiles branches={t.branches.filter((b) => b.exam)} actions={{}} sec soon />
+    </div>
+  );
+}
+
+function PracticeReady({ lang, start, go }) {
   const st = useStore();
   const c = content(lang);
   const [lvl, setLvl] = useState('');
@@ -114,21 +133,17 @@ export function Practice({ lang, start, go }) {
     <div>
       <LangHeader lang={lang} go={go} />
       <div class="lvl-pick">
-        <span>Nivel de los ejercicios</span>
+        <span>Nivel</span>
         <div class="seg small">
           <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
           {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
         </div>
       </div>
-      <h3 class="psec-h">Día a día</h3>
-      {t.branches.filter((b) => !b.exam).map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} prev={prev} />
-      ))}
-      <h3 class="psec-h">Secciones del {ex.name}</h3>
-      {t.branches.filter((b) => b.exam).map((b) => (
-        <Branch b={b} actions={ACTIONS[b.id]} prev={prev} extra={hasAI() ? <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
-      ))}
-      <h3 class="psec-h">Repasar y examen</h3>
+      <div class="sec-h"><h3>Día a día</h3></div>
+      <RingTiles branches={t.branches.filter((b) => !b.exam)} actions={ACTIONS} prev={prev} />
+      <div class="sec-h"><h3>{ex.name}</h3><small>{t.exam == null ? '4 secciones' : Math.round(t.exam) + '%'}</small></div>
+      <RingTiles branches={t.branches.filter((b) => b.exam)} actions={ACTIONS} prev={prev} sec extra={hasAI() ? (b) => <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
+      <div class="sec-h"><h3>Repasar y examen</h3></div>
       <div class="tiles">
         <button class="tile ic-err" onClick={() => (nErr ? run('err') : setTab('err'))}><b>Tus errores</b><small>{nErr ? `${nErr} pendientes` : 'Al día'}</small></button>
         <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'TOEFL completo · ~95 min' : 'DALF C1 completo · 4 h'}</small></button>

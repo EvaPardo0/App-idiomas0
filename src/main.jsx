@@ -1,5 +1,9 @@
 import { render } from 'preact';
 import { App } from './app.jsx';
+import '@fontsource/outfit/400.css';
+import '@fontsource/outfit/500.css';
+import '@fontsource/outfit/600.css';
+import '@fontsource/outfit/700.css';
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 

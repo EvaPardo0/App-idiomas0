@@ -7,6 +7,7 @@ import { useState } from 'preact/hooks';
 import { Bar, Card, Level, Ring, Big, Up } from '../ui.jsx';
 import { prevTree, deltaOf } from '../progress.js';
 import { hasAzure } from '../speech.js';
+import { THEMES } from '../themes.js';
 import { hasAI } from '../ai.js';
 import { LANG_NAME } from '../util.js';
 import { Immersion, ExamPill, LangProgress } from './home.jsx';
@@ -29,7 +30,7 @@ export function Profile({ openLang, go }) {
         const prev = prevTree(st.attempts, l);
         const pb = (id) => prev && prev.branches.find((x) => x.id === id);
         return (
-          <Card class="lang-card">
+          <Card class="lang-card" style={{ '--acc2': THEMES[l].acc, '--tint': THEMES[l].tint, '--acc': THEMES[l].hero }}>
             <div class="home-top" onClick={() => openLang(l)}>
               <Big value={t.global} label={LANG_NAME[l]} sub={t.global == null ? 'Sin datos aún' : t.next ? `${Math.ceil(t.next.gap)} ${Math.ceil(t.next.gap) === 1 ? 'punto' : 'puntos'} para ${t.next.name}` : 'Nivel máximo'} />
               <div class="home-lvl">

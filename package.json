@@ -7,8 +7,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "preact": "^11.3.0",
-    "microsoft-cognitiveservices-speech-sdk": "^1.46.0"
+    "@fontsource/outfit": "^5.3.1",
+    "microsoft-cognitiveservices-speech-sdk": "^1.46.0",
+    "preact": "^11.3.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

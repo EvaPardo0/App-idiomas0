@@ -52,7 +52,9 @@ export function matchScore(answer, accepted) {
   for (const raw of [].concat(accepted)) {
     for (const alt of raw.split('|')) {
       const t = norm(alt);
-      if (a === t || stripLead(a) === stripLead(t)) return 100;
+      // un espacio de más o de menos (l' ho / l'ho, del l' / dell') no es un error de gramática
+      const ns = (x) => stripLead(x).replace(/[\s']/g, '');
+      if (a === t || stripLead(a) === stripLead(t) || ns(a) === ns(t)) return 100;
       const dist = lev(stripLead(a), stripLead(t));
       const len = stripLead(t).length;
       if (dist <= 1 && len >= 5) best = Math.max(best, 75);

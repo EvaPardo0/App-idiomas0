@@ -200,8 +200,7 @@ export function GramItem({ lang, item, diag, onNext }) {
     sfx(score >= 95 ? 'great' : score >= 80 ? 'good' : 'bad');
   };
   const check = async () => {
-    // gramática exigente: o está bien escrita (con sus tildes) o no vale; nada de «casi»
-    let s = matchScore(ans, item.a) === 100 ? 100 : 0;
+    let s = matchScore(ans, item.a);
     if (s < 100 && hasAI() && norm(ans).length > 1) {
       setBusy(true);
       try {

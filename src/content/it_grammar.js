@@ -317,3 +317,75 @@ export const IT_PHONEMES = {
   'sː': { name: 'doppie /sː/ rosso', how: 'Doble S, siempre sorda y larga: rosso, passo, adesso.', ex: ['rosso', 'adesso', 'passo'] },
   'rː': { name: 'doppie /rː/ carro', how: 'RR: vibración múltiple como en español «perro».', ex: ['carro', 'terra', 'serra'] },
 };
+
+// Ejercicios de elegir más difíciles: distractores muy parecidos (concordancia, auxiliar, preposición exacta)
+export const IT_GRAMMAR_HARD = {
+  'Articoli determinativi': [
+    ['A2', 'mc', 'Ho comprato ___ yogurt e ___ uova.', ['il / le', 'lo / le', 'lo / gli', 'il / gli'], 1, 'Ante y: lo yogurt. «Uovo» es masculino en singular pero femenino en plural: le uova.'],
+    ['A2', 'mc', '___ mio fratello e ___ mie sorelle vivono a Bari.', ['Il / le', '— / le', 'Il / —', '— / —'], 1, 'Familiares en singular sin artículo (mio fratello); en plural sí lo llevan (le mie sorelle).'],
+  ],
+  'Presente irregolare': [
+    ['A2', 'mc', 'Che cosa ___ ai tuoi genitori per Natale? (dare, tu)', ['dai', 'dà', 'dii', 'date'], 0, 'Dare: do, dai, dà, diamo, date, danno. «Dà» con tilde es la 3.ª persona.'],
+    ['A2', 'mc', 'I bambini ___ in giardino. (stare)', ['stanno', 'stano', 'stiano', 'stavano'], 0, 'Stare: sto, stai, sta, stiamo, state, stanno.'],
+    ['A2', 'mc', 'Non ___ mai la verità. (dire, loro)', ['dicono', 'dicano', 'dichino', 'diranno'], 0, 'Dire: dico, dici, dice, diciamo, dite, dicono.'],
+    ['B1', 'mc', 'Io ___ sempre tutto in ordine. (tenere)', ['tieno', 'tengo', 'tenisco', 'tegno'], 1, 'Tenere: tengo, tieni, tiene, teniamo, tenete, tengono.'],
+  ],
+  'Preposizioni articolate': [
+    ['A2', 'mc', 'Vivo ___ Italia, ___ Bologna.', ['a / in', 'in / a', 'in / in', 'a / a'], 1, 'Países con «in», ciudades con «a».'],
+    ['A2', 'mc', 'Domani vado ___ dentista.', ['al', 'dal', 'nel', 'dallo'], 1, 'A casa/consulta de alguien: da + persona → dal dentista.'],
+    ['B1', 'mc', 'Lavoro qui ___ tre anni.', ['per', 'da', 'fra', 'di'], 1, 'Acción que sigue: da + tiempo (lavoro qui da tre anni = hace tres años que trabajo aquí).'],
+    ['B1', 'mc', 'Ci vediamo ___ due settimane.', ['da', 'tra', 'per', 'in'], 1, 'Futuro a partir de ahora: tra/fra due settimane (= dentro de).'],
+    ['B1', 'mc', 'Ho abitato a Roma ___ cinque anni, poi mi sono trasferita.', ['da', 'per', 'tra', 'di'], 1, 'Periodo cerrado en el pasado: per cinque anni.'],
+    ['B1', 'mc', 'Sono uscita ___ ufficio alle sei.', ['dall’', 'dal', 'dallo', 'nell’'], 0, 'Da + l’ = dall’ (salir de un lugar).'],
+    ['B2', 'mc', 'Il libro è ___ scaffale più alto.', ['sul', 'sullo', 'nello', 'nel'], 1, 'Scaffale empieza por s + consonante → lo scaffale → sullo.'],
+  ],
+  'Passato prossimo': [
+    ['A2', 'mc', 'Ieri Marta e Luca ___ al mare.', ['sono andate', 'sono andati', 'hanno andato', 'è andati'], 1, 'Grupo mixto → masculino plural: andati.'],
+    ['B1', 'mc', 'La lettera? L’___ ieri.', ['ho scritto', 'ho scritta', 'sono scritta', 'ho scritte'], 1, 'Con pronombre la → el participio concuerda: l’ho scritta.'],
+    ['B1', 'mc', 'Le mele? Ne ___ tre.', ['ho mangiato', 'ho mangiate', 'sono mangiate', 'ho mangiata'], 1, 'Con «ne» + cantidad, el participio concuerda con lo que sustituye: ne ho mangiate tre.'],
+    ['B1', 'mc', 'Il prezzo ___ molto quest’anno. (salire)', ['ha salito', 'è salito', 'è salita', 'ha saliti'], 1, 'Salire sin objeto directo → essere: il prezzo è salito.'],
+    ['B1', 'mc', '___ le scale a piedi. (salire, io)', ['Sono salito', 'Ho salito', 'Sono salita le', 'Ho saliti'], 1, 'Salire con objeto directo (le scale) → avere: ho salito le scale.'],
+    ['B2', 'mc', 'Quanto ___ il biglietto? (costare)', ['ha costato', 'è costato', 'è costata', 'ha costati'], 1, 'Costare lleva essere: è costato.'],
+  ],
+  'Imperfetto': [
+    ['B1', 'mc', 'Quando ___ in Spagna, ___ spesso in spiaggia.', ['ho vissuto / sono andata', 'vivevo / andavo', 'vivevo / sono andata', 'vissi / andai'], 1, 'Hábito en una etapa del pasado: imperfetto en ambos.'],
+    ['B1', 'mc', 'Ieri ___ la cena quando ___ Paolo.', ['preparavo / è arrivato', 'ho preparato / arrivava', 'preparavo / arrivava', 'ho preparato / è arrivato'], 0, 'Acción en curso (imperfetto) interrumpida por otra puntual (passato prossimo).'],
+    ['B2', 'mc', '___ andare al cinema, ma era tutto esaurito.', ['Volevamo', 'Abbiamo voluto', 'Vorremmo', 'Volemmo'], 0, 'Intención que no se cumple: imperfetto (volevamo).'],
+  ],
+  'Pronomi diretti e indiretti': [
+    ['B1', 'mc', 'Hai detto la verità a Giulia? Sì, ___ ho detta.', ['gliel’', 'glielo', 'la', 'le l’'], 0, 'Gli + la → gliela; ante «ho» se apostrofa: gliel’ho detta.'],
+    ['B1', 'mc', 'I documenti? ___ mando domani. (a voi)', ['Ve li', 'Vi li', 'Li vi', 'Ve le'], 0, 'Vi + li → ve li.'],
+    ['B1', 'mc', 'Questa canzone ___ piace moltissimo. (a noi)', ['ci', 'ce', 'ne', 'noi'], 0, 'Piacere: a noi → ci piace.'],
+    ['B2', 'mc', 'Devo dir___ una cosa importante. (a te)', ['-ti', '-te', '-tela', '-gli'], 0, 'Con infinitivo, el pronombre va pegado: devo dirti (o: ti devo dire).'],
+    ['B2', 'mc', 'Dammi il sale! → ___', ['Dammelo!', 'Damelo!', 'Dammilo!', 'Dalloimi!'], 0, 'Imperativos de una sílaba (da’, fa’, di’, sta’, va’) duplican la consonante: dammi → dammelo.'],
+  ],
+  'Ci e ne': [
+    ['B1', 'mc', 'Quanto tempo ci ___ per arrivare a Milano? (due ore)', ['vuole', 'vogliono', 'vuoi', 'volano'], 1, 'Volerci concuerda con lo que hace falta: ci vogliono due ore.'],
+    ['B2', 'mc', 'Sei riuscita a finire? Sì, ce ___ fatta!', ['l’ho', 'ne ho', 'lo ho', 'la ho'], 0, 'Farcela: ce l’ho fatta (lo conseguí).'],
+    ['B2', 'mc', 'Me ne ___ subito, è tardi. (andarsene, io)', ['vado', 'va', 'andrò', 'vada'], 0, 'Andarsene: me ne vado (me voy).'],
+  ],
+  'Futuro semplice': [
+    ['B1', 'mc', 'Quando ___ in Italia, ti chiamerò.', ['arrivi', 'arriverò', 'arriverei', 'arrivassi'], 1, 'Con quando referido al futuro, futuro en italiano (en español: cuando llegue).'],
+    ['B2', 'mc', 'Appena ___ il lavoro, andrò in vacanza.', ['avrò finito', 'avrei finito', 'abbia finito', 'finissi'], 0, 'Acción futura anterior a otra futura: futuro anteriore (avrò finito).'],
+    ['B2', 'mc', 'Non risponde. ___ già uscito.', ['Sarà', 'Sarebbe', 'Fosse', 'È stato'], 0, 'Probabilidad sobre el pasado: futuro anteriore (sarà uscito = habrá salido).'],
+  ],
+  'Condizionale': [
+    ['B1', 'mc', 'Al posto tuo non ___ niente.', ['dico', 'direi', 'dicessi', 'dirò'], 1, 'Consejo hipotético: condizionale (direi).'],
+    ['B2', 'mc', 'Pensavo che ___ prima. (arrivare, tu)', ['arriveresti', 'saresti arrivata', 'arriverai', 'arriveresti stata'], 1, 'Futuro en el pasado → condizionale composto.'],
+    ['B2', 'mc', 'Secondo alcune fonti, il ministro ___ ieri sera.', ['si è dimesso', 'si sarebbe dimesso', 'si dimetterebbe', 'si dimise'], 1, 'Noticia no confirmada sobre el pasado: condizionale composto.'],
+  ],
+  'Congiuntivo presente': [
+    ['B1', 'mc', 'Sembra che il treno ___ in ritardo.', ['è', 'sia', 'sarà', 'fosse'], 1, 'Sembrare che + congiuntivo.'],
+    ['B1', 'mc', 'So che tu ___ ragione.', ['abbia', 'hai', 'avessi', 'avrai'], 1, 'Sapere che expresa certeza → indicativo (no congiuntivo).'],
+    ['B2', 'mc', 'Cerco un collega che ___ il tedesco.', ['parla', 'parli', 'parlerà', 'parlasse'], 1, 'Relativa con antecedente buscado/no conocido → congiuntivo.'],
+    ['B2', 'mc', 'È il film più bello che io ___ mai visto.', ['ho', 'abbia', 'avessi', 'avrei'], 1, 'Tras superlativo relativo → congiuntivo: che io abbia mai visto.'],
+    ['B2', 'mc', 'Prima che tu ___, ti devo dire una cosa.', ['parti', 'parta', 'partissi', 'partirai'], 1, 'Prima che + congiuntivo.'],
+    ['B2', 'mc', 'Penso di ___ ragione.', ['avere', 'abbia', 'ho', 'avrei'], 0, 'Mismo sujeto → di + infinitivo, no «che io abbia».'],
+  ],
+  'Periodo ipotetico': [
+    ['B2', 'mc', 'Se ___ di più, ora parleresti meglio.', ['studiassi', 'avessi studiato', 'studieresti', 'hai studiato'], 1, 'Mixto: condición pasada (avessi studiato) con consecuencia presente (parleresti).'],
+    ['B2', 'mc', 'Se fossi in te, ___ subito.', ['accetterei', 'accetterò', 'accettassi', 'avrei accettato ieri'], 0, 'Consejo: se fossi in te + condizionale presente.'],
+    ['B2', 'mc', 'Se domani ___ bel tempo, andiamo al mare.', ['fa', 'facesse', 'farebbe', 'faccia'], 0, 'Hipótesis real: se + presente indicativo.'],
+  ],
+};
+for (const [p, list] of Object.entries(IT_GRAMMAR_HARD)) IT_GRAMMAR[p] = [...(IT_GRAMMAR[p] || []), ...list];

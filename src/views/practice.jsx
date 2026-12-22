@@ -66,9 +66,7 @@ function PracticeReady({ lang, start, go }) {
       const D = { A1: 28, A2: 42.5, B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
       if (sc != null) { const hard = pool.filter((x) => (D[x.lvl] || 0) >= sc - 10); if (hard.length >= n * 2) pool = hard; }
     }
-    let items = kind === 'conv' || kind === 'write' ? null : pick(pool, n);
-    // gramática: al menos la mitad escritas (completar o corregir), que es lo exigente
-    if (kind === 'gram') { const wr = pool.filter((x) => x.type !== 'mc'); items = shuffle([...pick(wr, Math.ceil(n / 2)), ...pick(pool.filter((x) => x.type === 'mc'), n)]).filter((x, k, a) => a.findIndex((y) => y.id === x.id) === k).slice(0, n); }
+    const items = kind === 'conv' || kind === 'write' ? null : pick(pool, n);
     if (!items) return setChooser(kind);
     start([{ kind, title: MODS.find((m) => m[0] === kind)[1], items, pool: c.vocab }], 'Práctica');
   };

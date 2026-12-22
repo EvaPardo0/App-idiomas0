@@ -1,4 +1,5 @@
 // Ejercicios. Cada uno guarda sus propios intentos (nota 0-100) y llama a onNext({score, label}).
+import { formsOf } from './content/ar.js';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addAttempts, logError } from './store.js';
 import { review, isMature } from './srs.js';
@@ -45,7 +46,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
   // Siempre directo a las opciones (con «No lo sé» disponible), también en el diagnóstico
   const cloze = useMemo(() => blankOut(card), [card.id]);
   const mode = useMemo(() => {
-    if (diag) return 'mc';
+    if (diag || lang === 'ar') return 'mc';
     const s = getState().srs[card.id];
     if (isMature(card.id)) return hasAI() && Math.random() < 0.35 ? 'use' : 'type';
     if (s && s.reps >= 1 && cloze) return 'cloze';
@@ -345,7 +346,7 @@ export function PronItem({ lang, item, diag, onNext, shadow }) {
   const [tries, setTries] = useState(0);
   const ipa = useRef(null);
   useEffect(() => {
-    if (lang === 'fr' && hasAI()) ipaFor(lang, item.text).then((x) => (ipa.current = x)).catch(() => {});
+    if (lang !== 'en' && hasAI()) ipaFor(lang, item.text).then((x) => (ipa.current = x)).catch(() => {});
   }, [item.id]);
 
   if (!hasAzure()) return <Card><div class="q">{item.text}</div><Err msg="Para evaluar la pronunciación necesitas la clave gratuita de Azure Speech (Ajustes)." /><Next onClick={() => onNext(null)} label="Saltar" /></Card>;
@@ -362,7 +363,7 @@ export function PronItem({ lang, item, diag, onNext, shadow }) {
     try {
       let res = await c.stop();
       if (res.empty) { setErr('No se ha detectado voz. Acércate al micro y vuelve a intentarlo.'); setBusy(false); return; }
-      if (lang === 'fr') res = { ...res, words: labelFrench(res.words, ipa.current) };
+      if (lang !== 'en') res = { ...res, words: labelFrench(res.words, ipa.current) };
       setR(res);
       sfx(res.pron >= 90 ? 'great' : res.pron >= 75 ? 'good' : 'bad');
       setTries((t) => t + 1);
@@ -925,7 +926,7 @@ export function Block({ lang, kind, items, pool, diag, title, onDone }) {
     if (i + 1 >= items.length) onDone(s);
     else setI(i + 1);
   };
-  const Comp = kind === 'exam' ? EXAM_COMPONENTS[kindOf(it.task)] : { conv: ConvItem, write: WriteItem, err: ErrItem, shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem }[kind];
+  const Comp = kind === 'exam' ? EXAM_COMPONENTS[kindOf(it.task)] : { conv: ConvItem, write: WriteItem, err: ErrItem, shadow: ShadowItem, vocab: VocabItem, gram: GramItem, pron: PronItem, flu: FluItem, list: ListItem, dict: DictItem, pair: PairItem, kwt: GramItem, alpha: AlphaItem }[kind];
   return (
     <div>
       <div class="block-h">
@@ -936,5 +937,66 @@ export function Block({ lang, kind, items, pool, diag, title, onDone }) {
       {toast && <div class="toast" key={toast.k}>+{toast.xp} XP{toast.c >= 3 ? ` · racha ×${toast.c}` : ''}</div>}
       <Comp key={kind + (it.id || i)} lang={lang} {...{ card: it, item: it }} pool={pool} diag={diag} onNext={next} />
     </div>
+  );
+}
+
+// Alfabeto árabe: aprender la letra, oírla, reconocerla, formas, vocales y lectura
+export function AlphaItem({ lang, item, onNext }) {
+  const [pickd, setPick] = useState(null);
+  useEffect(() => { if (item.audio && item.mode !== 'name' && item.mode !== 'form' && item.mode !== 'read') speak(item.audio, 'ar', { rate: 0.8 }).catch(() => {}); }, [item.id]);
+  if (item.mode === 'learn' || item.mode === 'learn-h') {
+    const l = item.l;
+    return (
+      <Card>
+        <div class="meta"><Level name="A1" /> {item.module} · nueva</div>
+        {l ? (
+          <>
+            <div class="ar-big" dir="rtl">{l.c}</div>
+            <div class="center"><b>{l.name}</b> · {l.tr}</div>
+            <div class="theory"><div>{l.how}</div></div>
+            <div class="ar-forms" dir="rtl">{Object.entries(formsOf(l)).map(([k, f]) => <div><span dir="rtl">{f}</span><small>{k}</small></div>)}</div>
+            {l.nj && <div class="hint">No se une a la letra siguiente: después de ella la palabra «se corta».</div>}
+          </>
+        ) : (
+          <>
+            <div class="ar-big" dir="rtl">{item.h[0]}</div>
+            <div class="center"><b>{item.h[1]}</b> · {item.h[2]}</div>
+            <div class="theory"><div>{item.h[3]}</div></div>
+          </>
+        )}
+        <div class="row"><Listen text={item.audio} lang="ar" label="Escuchar" /></div>
+        <button class="btn primary wide" onClick={() => onNext({ score: null, skip: true })}>Entendido →</button>
+      </Card>
+    );
+  }
+  const done = pickd != null;
+  const ok = done && item.opts[pickd].ok;
+  const choose = (i) => {
+    if (done) return;
+    setPick(i);
+    const good = item.opts[i].ok;
+    sfx(good ? 'good' : 'bad');
+    addAttempts([{ lang: 'ar', branch: 'alpha', sub: item.module, level: 'A1', score: good ? 100 : 0, ref: item.id }]);
+    if (item.mode === 'read' || item.mode === 'name') speak(item.audio, 'ar', { rate: 0.8 }).catch(() => {});
+  };
+  return (
+    <Card>
+      <div class="meta"><Level name="A1" /> {item.module}</div>
+      <div class="hint">{item.prompt}</div>
+      {item.big ? <div class="ar-big" dir="rtl">{item.big}</div> : <div class="row center"><Listen text={item.audio} lang="ar" label="Volver a oír" /></div>}
+      <div class={'opts' + (item.opts[0].ar ? ' ar-opts' : '')}>
+        {item.opts.map((o, i) => (
+          <button class={'opt' + (done && o.ok ? ' ok' : '') + (done && i === pickd && !o.ok ? ' bad' : '')} dir={o.ar ? 'rtl' : undefined} onClick={() => choose(i)}>{o.label}</button>
+        ))}
+      </div>
+      {done && (
+        <div class="result">
+          <div class="res-head"><span class="res-n" style={{ color: scoreColor(ok ? 100 : 0) }}>{ok ? '100%' : '0%'}</span><span class="res-why">{ok ? 'Correcto' : 'Incorrecto'}</span></div>
+          <div>{item.answer}</div>
+          {item.audio && <div class="row"><Listen text={item.audio} lang="ar" label="Escuchar" /></div>}
+          <button class="btn primary wide" onClick={() => onNext({ score: ok ? 100 : 0 })}>Siguiente →</button>
+        </div>
+      )}
+    </Card>
   );
 }

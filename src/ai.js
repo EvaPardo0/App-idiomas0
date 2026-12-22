@@ -3,7 +3,7 @@ import { getState, update } from './store.js';
 
 const S = () => getState().settings;
 export const hasAI = () => (S().provider === 'anthropic' ? !!S().anthropicKey : !!S().geminiKey);
-const LANG = { en: 'inglés americano', fr: 'francés de Francia' };
+const LANG = { en: 'inglés americano', fr: 'francés de Francia', it: 'italiano', de: 'alemán de Alemania', ar: 'árabe estándar moderno' };
 
 async function call(system, user, { fast = false, max = 1500, asJson = false } = {}) {
   const s = S();
@@ -105,7 +105,7 @@ export function genCards(lang, topic, level, n, exclude) {
   return json(
     `Creas vocabulario de ${LANG[lang]} nivel ${level} para una profesional técnica que quiere sonar como un nativo culto en negocios y tecnología.`,
     `Tema: ${topic}. Genera ${n} palabras o expresiones útiles y de nivel ${level} que NO estén en: ${exclude.slice(0, 200).join(', ')}.
-Devuelve [{"t": "término", "pos": "categoría (verb, noun, idiom…)", "def": "definición en ${lang === 'en' ? 'inglés' : 'francés'}", "es": "traducción al español", "ex": "frase de ejemplo natural"}]`,
+Devuelve [{"t": "término", "pos": "categoría (verb, noun, idiom…)", "def": "${lang === 'en' || lang === 'fr' ? 'definición en ' + (lang === 'en' ? 'inglés' : 'francés') : 'traducción al español'}", "es": "traducción al español", "ex": "frase de ejemplo natural"}]`,
     { fast: false, max: 2500 }
   );
 }
@@ -241,10 +241,16 @@ const GEN_SPEC = {
   synth: 'Un dossier DALF C1 de 2 ou 3 documents en français (200-300 mots chacun) sobre un tema de sociedad, con puntos de vista diferentes, y la consigne d’un essai argumenté. Devuelve {"theme": "...", "docs": [["Document 1 — tipo", "texto"], ...], "prompt": "consigne de l’essai"}',
   expose: 'Un sujet d’exposé DALF C1: 2 documents courts en français (40-70 mots) avec des points de vue opposés et une problématique. Devuelve {"theme": "...", "docs": ["...", "..."], "question": "..."}',
 };
+Object.assign(GEN_SPEC, {
+  it_ascolto: 'Un diálogo o anuncio en italiano adaptado EXACTAMENTE al nivel indicado (A1: frases muy cortas y vocabulario básico; B2: natural). Si es diálogo, cada línea empieza por "A: " o "B: ". Con 2-3 preguntas en italiano de 4 opciones. Devuelve {"title": "...", "dialog": true|false, "text": "...", "qs": [{"q": "...", "opts": ["..."], "a": índice}]}',
+  it_lettura: 'Un texto en italiano (mensaje, aviso, anuncio, email o artículo) adaptado EXACTAMENTE al nivel indicado (A1: 30-60 palabras; A2: 60-100; B1: 100-150; B2: 150-220), con 2-3 preguntas en italiano de 4 opciones. Devuelve {"title": "...", "text": "...", "qs": [...]}',
+  it_scrittura: 'Una consigna de escritura en italiano adecuada al nivel (A1: mensaje corto; B2: ensayo breve). Devuelve {"type": "Messaggio|Email|Racconto|Opinione|Saggio", "task": "...", "min": número, "max": número}',
+  it_parlato: 'Una pregunta en italiano para hablar 1-2 minutos, adecuada al nivel. Devuelve {"q": "..."}',
+});
 export function genTask(lang, task, level) {
   const t = task === 'essai' ? 'synth' : task;
   return json(
-    `Creas material de práctica con el formato EXACTO del ${lang === 'en' ? 'TOEFL iBT (2026)' : 'DALF C1'}, nivel ${level}. Contenido original, natural y correcto. Las respuestas correctas deben ser inequívocas y los distractores plausibles.`,
+    `Creas material de práctica con el formato EXACTO del ${lang === 'en' ? 'TOEFL iBT (2026)' : lang === 'fr' ? 'DALF C1' : 'examen CILS de italiano'}, nivel ${level}. Contenido original, natural y correcto. Las respuestas correctas deben ser inequívocas y los distractores plausibles.`,
     GEN_SPEC[t] + `\nNivel objetivo: ${level}. Tema distinto de los habituales; varía.`,
     { max: 3500 }
   );

@@ -1,6 +1,7 @@
 // Formato de examen por idioma: secciones, tareas, conversión a la escala oficial y banco de tareas.
 import * as T from './content/toefl.js';
 import * as D from './content/dalf.js';
+import { IT_LISTEN, IT_READ, IT_WRITE, IT_FLU } from './content/it_vocab.js';
 import { getState, update } from './store.js';
 
 export const EXAMS = {
@@ -25,10 +26,10 @@ export const EXAMS = {
   it: {
     name: 'CILS',
     sections: [
-      { id: 'list', name: 'Ascolto', tasks: [] },
-      { id: 'read', name: 'Lettura', tasks: [] },
-      { id: 'write', name: 'Scrittura', tasks: [] },
-      { id: 'speak', name: 'Parlato', tasks: [] },
+      { id: 'list', name: 'Ascolto', tasks: [['it_ascolto', 'Ascolto']] },
+      { id: 'read', name: 'Lettura', tasks: [['it_lettura', 'Lettura']] },
+      { id: 'write', name: 'Scrittura', tasks: [['it_scrittura', 'Scrittura']] },
+      { id: 'speak', name: 'Parlato', tasks: [['it_parlato', 'Parlato']] },
     ],
   },
   de: {
@@ -55,7 +56,7 @@ export const EXTRAS = [
   { id: 'pron', name: 'Pronunciación' },
   { id: 'gram', name: 'Gramática' },
 ];
-export const branchesFor = (lang) => [...EXAMS[lang].sections.map((s) => ({ id: s.id, name: s.name, exam: true })), ...EXTRAS];
+export const branchesFor = (lang) => [...EXAMS[lang].sections.map((s) => ({ id: s.id, name: s.name, exam: true })), ...(lang === 'ar' ? [{ id: 'alpha', name: 'Alfabeto' }] : []), ...EXTRAS];
 
 // ---------- Escalas ----------
 // TOEFL: bandas 1–6 (CEFR: 6 = C2, 5–5.5 = C1, 4–4.5 = B2, 3–3.5 = B1)
@@ -106,6 +107,15 @@ function seed(lang) {
       interview: T.INTERVIEW.map(([lvl, title, questions], i) => ({ id: 'int' + i, lvl, title, questions })),
     };
   }
+  if (lang === 'it') {
+    return {
+      it_ascolto: IT_LISTEN.map(([lvl, dialog, title, text, q], i) => ({ id: 'ita' + i, lvl, title, text, dialog, qs: qs(q), plays: 2 })),
+      it_lettura: IT_READ.map(([lvl, title, text, q], i) => ({ id: 'itl' + i, lvl, title, text, qs: qs(q) })),
+      it_scrittura: IT_WRITE.map(([lvl, type, prompt, min, max], i) => ({ id: 'its' + i, lvl, type, prompt, min, max })),
+      it_parlato: IT_FLU.map(([lvl, q], i) => ({ id: 'itp' + i, lvl, q })),
+    };
+  }
+  if (lang !== 'fr') return {};
   return {
     co_long: D.CO.filter((x) => x[1] === 'long').map(([lvl, , title, text, q], i) => ({ id: 'col' + i, lvl, title, text, dialog: text.startsWith('—'), qs: qs(q), plays: 2 })),
     co_court: D.CO.filter((x) => x[1] === 'court').map(([lvl, , title, text, q], i) => ({ id: 'coc' + i, lvl, title, text, qs: qs(q), plays: 1 })),
@@ -116,7 +126,7 @@ function seed(lang) {
   };
 }
 
-const KIND = { ctw: 'ctw', daily: 'read', acad: 'read', ce: 'read', choose: 'choose', conv: 'listen', ann: 'listen', talk: 'listen', co_long: 'listen', co_court: 'listen', build: 'build', email: 'twrite', discuss: 'twrite', repeat: 'repeat', interview: 'interview', synth: 'dwrite', essai: 'dwrite', expose: 'expose' };
+const KIND = { ctw: 'ctw', daily: 'read', acad: 'read', ce: 'read', choose: 'choose', conv: 'listen', ann: 'listen', talk: 'listen', co_long: 'listen', co_court: 'listen', build: 'build', email: 'twrite', discuss: 'twrite', repeat: 'repeat', interview: 'interview', synth: 'dwrite', essai: 'dwrite', expose: 'expose', it_ascolto: 'listen', it_lettura: 'read', it_scrittura: 'gwrite', it_parlato: 'gspeak' };
 export const kindOf = (task) => KIND[task];
 export const sectionOf = (lang, task) => EXAMS[lang].sections.find((s) => s.tasks.some(([t]) => t === task)).id;
 
@@ -135,7 +145,7 @@ export function saveGenerated(lang, task, item) {
 }
 
 // Cuántas unidades forman un ejercicio corto de cada tarea
-export const SHORT = { ctw: 1, daily: 2, acad: 1, choose: 5, conv: 2, ann: 2, talk: 1, build: 5, email: 1, discuss: 1, repeat: 1, interview: 1, co_long: 1, co_court: 2, ce: 1, synth: 1, essai: 1, expose: 1 };
+export const SHORT = { ctw: 1, daily: 2, acad: 1, choose: 5, conv: 2, ann: 2, talk: 1, build: 5, email: 1, discuss: 1, repeat: 1, interview: 1, co_long: 1, co_court: 2, ce: 1, synth: 1, essai: 1, expose: 1, it_ascolto: 1, it_lettura: 1, it_scrittura: 1, it_parlato: 1 };
 
 // Complete the Words: primera frase intacta; luego se borra la 2.ª mitad de cada 2.ª palabra (10 huecos)
 export function makeCtw(text) {

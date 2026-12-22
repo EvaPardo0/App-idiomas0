@@ -3,7 +3,8 @@
 import * as sdk from 'microsoft-cognitiveservices-speech-sdk';
 import { getState } from './store.js';
 
-const LOCALE = { en: 'en-US', fr: 'fr-FR' };
+const LOCALE = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', ar: 'ar-SA' };
+const VOICES = { it: ['it-IT-ElsaNeural', 'it-IT-DiegoNeural'], de: ['de-DE-KatjaNeural', 'de-DE-ConradNeural'], ar: ['ar-SA-ZariyahNeural', 'ar-SA-HamedNeural'] };
 
 export const hasAzure = () => {
   const s = getState().settings;
@@ -175,7 +176,7 @@ export async function speak(text, lang, { rate = 1, alt = false } = {}) {
   if (current) { current.pause(); current = null; }
   const s = getState().settings;
   if (!hasAzure()) return browserSpeak(text, lang, rate);
-  const voice = alt ? (lang === 'en' ? 'en-US-AndrewNeural' : 'fr-FR-HenriNeural') : lang === 'en' ? s.voiceEn : s.voiceFr;
+  const voice = VOICES[lang] ? VOICES[lang][alt ? 1 : 0] : alt ? (lang === 'en' ? 'en-US-AndrewNeural' : 'fr-FR-HenriNeural') : lang === 'en' ? s.voiceEn : s.voiceFr;
   const key = voice + '|' + rate + '|' + text;
   let url = ttsCache.get(key);
   if (!url) {

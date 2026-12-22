@@ -25,7 +25,7 @@ export function Profile({ openLang, go }) {
           Faltan claves gratuitas ({[!hasAzure() && 'Azure', !hasAI() && 'Gemini'].filter(Boolean).join(' y ')}) para voz y correcciones · <b>Configurar →</b>
         </div>
       )}
-      {['en', 'fr'].map((l) => {
+      {['en', 'fr', 'it', 'ar'].filter((l) => l === 'en' || l === 'fr' || st.attempts.some((a) => a.lang === l)).map((l) => {
         const t = tree(st.attempts, l);
         const prev = prevTree(st.attempts, l);
         const pb = (id) => prev && prev.branches.find((x) => x.id === id);

@@ -8,6 +8,7 @@ import { norm, shuffle } from './util.js';
 import { scoreColor } from './scoring.js';
 import { sfx } from './sound.js';
 import { Big, Bar, Card, Err, Level, RecButton, Listen } from './ui.jsx';
+import { WriteItem, FluItem } from './exercises.jsx';
 
 const Next = ({ onClick, label = 'Siguiente' }) => <button class="btn primary wide" onClick={onClick}>{label} →</button>;
 const taskName = (lang, task) => EXAMS[lang].sections.flatMap((s) => s.tasks).find(([t]) => t === task)?.[1] || task;
@@ -117,7 +118,7 @@ export function ListenItem({ lang, item, onNext }) {
   };
   return (
     <Card>
-      <Head lang={lang} item={item} extra={max === 2 ? 'deux écoutes' : 'una escucha'} />
+      <Head lang={lang} item={item} extra={max === 2 ? (lang === 'fr' ? 'deux écoutes' : 'dos escuchas') : 'una escucha'} />
       {item.title && <h3>{item.title}</h3>}
       <button class="btn primary" disabled={busy || plays >= max || !!res} onClick={play}>{busy ? 'Reproduciendo…' : plays === 0 ? '▶ Escuchar' : plays < max ? '▶ Segunda escucha' : 'Sin más escuchas'}</button>
       {plays > 0 && <Questions qs={item.qs} done={!!res} ans={ans} setAns={setAns} />}
@@ -554,4 +555,4 @@ export function ExposeItem({ lang, item, onNext }) {
   );
 }
 
-export const EXAM_COMPONENTS = { ctw: CtwItem, read: ReadItem, listen: ListenItem, choose: ChooseItem, build: BuildItem, twrite: TWriteItem, repeat: RepeatItem, interview: InterviewItem, dwrite: DWriteItem, expose: ExposeItem };
+export const EXAM_COMPONENTS = { gwrite: (p) => <WriteItem {...p} item={{ ...p.item, task: p.item.prompt }} />, gspeak: (p) => <FluItem {...p} />, ctw: CtwItem, read: ReadItem, listen: ListenItem, choose: ChooseItem, build: BuildItem, twrite: TWriteItem, repeat: RepeatItem, interview: InterviewItem, dwrite: DWriteItem, expose: ExposeItem };

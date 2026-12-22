@@ -149,7 +149,7 @@ export function LangHeader({ lang, go }) {
       {chart && <div class="card" style={{ marginTop: '10px' }}><LangProgress lang={lang} /></div>}
       {!ready ? (
         <div class="sess-row"><button class="btn primary" disabled>Próximamente</button><button class="btn" disabled>5 min</button></div>
-      ) : !st.diag[lang] ? (
+      ) : !st.diag[lang] && lang !== 'ar' ? (
         <div class="sess-row"><button class="btn primary" onClick={() => go('diag')}>Diagnóstico inicial</button><button class="btn" onClick={() => go('quick')}>5 min</button></div>
       ) : (
         <div class="sess-row">
@@ -168,7 +168,7 @@ function HeroSpark({ v }) {
 }
 
 // Habilidades en anillos: al tocar una se abre su panel de ejercicios
-const SKC = { vocab: ['#E3A21A', '#F6EDD8'], pron: ['#1F9D5A', '#E4F3EA'], gram: ['#C2410C', '#FBE5D8'] };
+const SKC = { vocab: ['#E3A21A', '#F6EDD8'], pron: ['#1F9D5A', '#E4F3EA'], gram: ['#C2410C', '#FBE5D8'], alpha: ['#7C3AED', '#EDE5FB'] };
 export function RingTiles({ branches, actions, prev, sec, extra, soon }) {
   const st = useStore();
   const [sel, setSel] = useState(sec || soon ? null : branches[0] && branches[0].id);
@@ -177,14 +177,15 @@ export function RingTiles({ branches, actions, prev, sec, extra, soon }) {
   const pbOf = (id) => prev && prev.branches.find((x) => x.id === id);
   return (
     <>
-      <div class={sec ? 'rings2' : 'rings3'}>
+      <div class={sec || branches.length === 4 ? 'rings2' : 'rings3'}>
         {branches.map((x) => {
           const [col, tr] = sec ? ['var(--acc2)', 'var(--tint)'] : SKC[x.id] || ['var(--acc2)', 'var(--tint)'];
           const d = deltaOf(x.score, pbOf(x.id)?.score);
-          const lab = soon ? 'próximamente' : x.score == null ? (sec ? `${(actions[x.id] || []).length} tareas` : 'sin datos') : `${x.level.name}${d ? (d > 0 ? ' · ▲' : ' · ▼') + Math.abs(d) : ''}`;
+          const none = !soon && !(actions[x.id] || []).length;
+          const lab = soon || none ? 'próximamente' : x.score == null ? (sec ? `${(actions[x.id] || []).length} tareas` : 'sin datos') : `${x.level.name}${d ? (d > 0 ? ' · ▲' : ' · ▼') + Math.abs(d) : ''}`;
           const on = sel === x.id;
           return (
-            <button class={'rtile' + (sec ? ' sec' : '') + (on ? ' on' : '')} disabled={soon} onClick={() => { setSel(on ? null : x.id); setChart(false); }}>
+            <button class={'rtile' + (sec ? ' sec' : '') + (on ? ' on' : '')} disabled={soon || none} onClick={() => { setSel(on ? null : x.id); setChart(false); }}>
               <SRing v={x.score} size={sec ? 50 : 58} stroke={sec ? 6 : 7} color={col} track={tr} fs={sec ? 15 : 18} />
               {sec ? <span class="rt-t"><b>{x.name}</b><small>{lab}</small></span> : <><b>{x.name}</b><small>{lab}</small></>}
             </button>
@@ -251,7 +252,7 @@ export function Immersion({ g }) {
     <Card>
       <h3>Inmersión</h3>
       <div class="hint">Esta semana: <b>{g.immWeek} min</b></div>
-      <div class="chips" style={{ marginTop: '8px' }}>{['en', 'fr'].map((l) => <button class={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}</div>
+      <div class="chips" style={{ marginTop: '8px' }}>{['en', 'fr', 'it', 'ar'].map((l) => <button class={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}</div>
       <div class="chips">{IMM_TYPES.map((t) => <button class={type === t ? 'on' : ''} onClick={() => setType(t)}>{t}</button>)}</div>
       <div class="row" style={{ marginTop: '0' }}>{[10, 20, 30, 45, 60].map((m) => <button class="btn sm" onClick={() => add(m)}>+{m} min</button>)}</div>
       {recent.map((x) => <div class="hint">{new Date(x.ts).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' })} · {x.type} · {x.min} min</div>)}

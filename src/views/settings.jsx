@@ -21,7 +21,7 @@ export function Settings() {
   );
   const test = async () => {
     setErr(''); setMsg('Probando voz…');
-    try { await speak(st.settings.lang === 'fr' ? 'Bonjour Eva, tout fonctionne.' : 'Hi Eva, everything is working.', st.settings.lang); setMsg('Si has oído una voz natural, Azure funciona.'); } catch (e) { setErr(e.message); setMsg(''); }
+    try { await speak({ fr: 'Bonjour Eva, tout fonctionne.', it: 'Ciao Eva, funziona tutto.', ar: 'مَرْحَبًا إِيفَا', de: 'Hallo Eva, alles funktioniert.' }[st.settings.lang] || 'Hi Eva, everything is working.', st.settings.lang); setMsg('Si has oído una voz natural, Azure funciona.'); } catch (e) { setErr(e.message); setMsg(''); }
   };
   return (
     <div>

@@ -2,9 +2,11 @@
 import { useState } from 'preact/hooks';
 import { useStore, update, uid, getState } from '../store.js';
 import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE, READY } from '../util.js';
-import { dictItems, errorCards, buildMock, pickTask } from '../plan.js';
-import { EXAMS, SHORT, saveGenerated, taskItems } from '../exams.js';
-import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
+import { dictItems, errorCards, buildMock, pickTask, targetLevels } from '../plan.js';
+import { ALPHA_MODULES, alphaItems } from '../alpha.js';
+import { LETTER_GROUPS, LETTERS } from '../content/ar.js';
+import { EXAMS, SHORT, saveGenerated, taskItems, sectionOf } from '../exams.js';
+import { LEVELS, levelsFor, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
 import { Card, Err, Level, Listen, Bar, Sheet } from '../ui.jsx';
 import { Branch, LangHeader, RingTiles } from './home.jsx';
@@ -61,7 +63,7 @@ function PracticeReady({ lang, start, go }) {
     // Sin filtro de nivel: ejercicios de tu nivel o por encima (los fáciles no te suben la nota)
     if (!lvl && (kind === 'gram' || kind === 'list' || kind === 'pron')) {
       const sc = tree(getState().attempts, lang).branches.find((b) => b.id === (kind === 'list' ? 'list' : kind))?.score;
-      const D = { B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
+      const D = { A1: 28, A2: 42.5, B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
       if (sc != null) { const hard = pool.filter((x) => (D[x.lvl] || 0) >= sc - 10); if (hard.length >= n * 2) pool = hard; }
     }
     const items = kind === 'conv' || kind === 'write' ? null : pick(pool, n);
@@ -86,16 +88,20 @@ function PracticeReady({ lang, start, go }) {
       </>
     );
   }
-  const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro TOEFL' : 'Simulacro DALF C1', m.minutes); };
+  const mock = () => { const m = buildMock(lang); start(m.blocks, lang === 'en' ? 'Simulacro TOEFL' : lang === 'fr' ? 'Simulacro DALF C1' : 'Simulacro ' + ex.name, m.minutes); };
   const nErr = errorCards(lang, 99).length;
   const ex = EXAMS[lang];
   const runTask = (task) => {
-    const items = pickTask(lang, task, SHORT[task], lvl ? [lvl] : null);
+    const secB = tree(getState().attempts, lang).branches.find((b) => b.id === sectionOf(lang, task));
+    const items = pickTask(lang, task, SHORT[task], lvl ? [lvl] : targetLevels(secB));
     if (!items.length) return;
     const sec = ex.sections.find((x) => x.tasks.some(([t]) => t === task));
     start([{ kind: 'exam', title: sec.name + ' · ' + sec.tasks.find(([t]) => t === task)[1], items }], 'Práctica');
   };
-  const EXTRA_ACTS = {
+  const EXTRA_ACTS = lang === 'ar' ? {} : lang === 'it' ? {
+    list: [['Dictado', 'extra', () => run('dict'), ['Dictado']]],
+    speak: [['Conversación con IA', 'extra', () => run('conv'), ['Conversación']]],
+  } : {
     list: [['Dictado', 'extra', () => run('dict'), ['Dictado']]],
     write: [['Redacción libre', 'extra', () => run('write'), ['Redacción libre']]],
     speak: [['Conversación con IA', 'extra', () => run('conv'), ['Conversación']], ['Habla libre', 'extra', () => run('flu'), ['Habla libre']]],
@@ -103,6 +109,7 @@ function PracticeReady({ lang, start, go }) {
   const ACTIONS = {
     vocab: [
       ['Tarjetas', 'repaso', () => run('vocab'), (b) => ({ score: b.score })],
+      ['Por temas', 'módulos', () => setTab('topics'), () => ({ label: `${[...new Set(c.vocab.map((v) => v.topic))].length} temas` })],
       ['Banco', 'listas', () => setTab('bank'), () => ({ label: `${Object.values(st.srs).filter((x) => x.ivl >= 21).length} dominadas de ${c.vocab.length}` })],
       ['Mis palabras', '', () => setTab('vocab'), () => ({ label: `${(st.custom[lang] || []).length} palabras` })],
     ],
@@ -117,9 +124,17 @@ function PracticeReady({ lang, start, go }) {
       ['Fonemas', '', () => setTab('ph'), (b) => { const ph = b.details.filter((d) => d.name.startsWith('ph:')); return ph.length ? { label: `más flojo: /${ph[0].name.slice(3)}/ ${Math.round(ph[0].score)}` } : null; }],
     ],
   };
-  for (const sec of ex.sections) ACTIONS[sec.id] = [...sec.tasks.map(([t, n]) => [n, `${taskItems(lang, t).length} ejercicios`, () => runTask(t), [n, ...(t === 'synth' ? ['Synthèse'] : t === 'essai' ? ['Essai argumenté'] : t === 'expose' ? ['Exposé + entretien'] : t === 'discuss' ? ['Academic Discussion'] : [])]]), ...(EXTRA_ACTS[sec.id] || [])];
+  for (const sec of ex.sections) ACTIONS[sec.id] = [...sec.tasks.map(([t, n]) => [n, `${taskItems(lang, t).length} ejercicios`, () => runTask(t), [n, ...(t === 'synth' ? ['Synthèse'] : t === 'essai' ? ['Essai argumenté'] : t === 'expose' ? ['Exposé + entretien'] : t === 'it_scrittura' ? ['Redacción libre'] : t === 'it_parlato' ? ['Habla libre'] : t === 'discuss' ? ['Academic Discussion'] : [])]]), ...(EXTRA_ACTS[sec.id] || [])];
+  if (lang === 'ar') {
+    ACTIONS.alpha = [
+      ['Ver el alfabeto', 'las 28 letras', () => setTab('abc'), () => ({ label: '28 letras con audio' })],
+      ...ALPHA_MODULES.map((m) => [m, '', () => start([{ kind: 'alpha', title: m, items: alphaItems(m) }], 'Alfabeto'), [m]]),
+    ];
+    ACTIONS.pron = ACTIONS.pron.filter(([t]) => t === 'Leer frases' || t === 'Fonemas').map((a) => (a[0] === 'Leer frases' ? ['Leer en voz alta', ...a.slice(1)] : a));
+    delete ACTIONS.gram;
+  }
   if (tab !== 'mods') {
-    const TITLES = { ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
+    const TITLES = { abc: 'Alfabeto árabe', topics: 'Vocabulario por temas', ph: 'Fonemas', bank: 'Banco de vocabulario', vocab: 'Mi vocabulario', gram: 'Gramática', err: 'Tus errores', res: 'Recursos' };
     return (
       <div>
         <div class="sub-h">
@@ -127,6 +142,8 @@ function PracticeReady({ lang, start, go }) {
           <h2>{TITLES[tab]}</h2>
         </div>
         {tab === 'ph' && <PhonemeLab lang={lang} st={st} start={start} />}
+        {tab === 'abc' && <AlphabetTable />}
+        {tab === 'topics' && <Topics lang={lang} st={st} start={start} />}
         {tab === 'bank' && <Bank lang={lang} st={st} start={start} />}
         {tab === 'vocab' && <VocabManager lang={lang} st={st} start={start} />}
         {tab === 'gram' && <WeakGrammar lang={lang} st={st} start={start} />}
@@ -144,17 +161,17 @@ function PracticeReady({ lang, start, go }) {
         <span>Nivel</span>
         <div class="seg small">
           <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
-          {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
+          {levelsFor(lang).map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
         </div>
       </div>
       <div class="sec-h"><h3>Día a día</h3></div>
       <RingTiles branches={t.branches.filter((b) => !b.exam)} actions={ACTIONS} prev={prev} />
       <div class="sec-h"><h3>{ex.name}</h3><small>{t.exam == null ? '4 secciones' : Math.round(t.exam) + '%'}</small></div>
-      <RingTiles branches={t.branches.filter((b) => b.exam)} actions={ACTIONS} prev={prev} sec extra={hasAI() ? (b) => <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
+      <RingTiles branches={t.branches.filter((b) => b.exam)} actions={ACTIONS} prev={prev} sec soon={lang === 'ar'} extra={hasAI() ? (b) => <GenTask lang={lang} sec={ex.sections.find((x) => x.id === b.id)} lvl={lvl} start={start} /> : null} />
       <div class="sec-h"><h3>Repasar y examen</h3></div>
       <div class="tiles">
         <button class="tile ic-err" onClick={() => (nErr ? run('err') : setTab('err'))}><b>Tus errores</b><small>{nErr ? `${nErr} pendientes` : 'Al día'}</small></button>
-        <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'TOEFL completo · ~95 min' : 'DALF C1 completo · 4 h'}</small></button>
+        <button class="tile ic-exam" onClick={mock}><b>Simulacro</b><small>{lang === 'en' ? 'TOEFL completo · ~95 min' : lang === 'fr' ? 'DALF C1 completo · 4 h' : `${ex.name} · a tu nivel`}</small></button>
         <button class="tile ic-exam" onClick={() => setTab('res')}><b>Recursos</b><small>Diccionarios y nativos</small></button>
         <button class="tile ic-exam" onClick={() => go('diag')}><b>Diagnóstico</b><small>{st.diag[lang] ? 'Repetir' : '~25 min'}</small></button>
       </div>
@@ -228,7 +245,7 @@ function WeakGrammar({ lang, st, start }) {
   const [err, setErr] = useState('');
   const [th, setTh] = useState(null);
   const points = [...new Set(c.grammar.map((g) => g.point))];
-  const scored = points.map((p) => ({ p, s: t.subs.find((x) => x.name === p), n: c.grammar.filter((g) => g.point === p).length })).sort((a, b) => (a.s ? a.s.score : 101) - (b.s ? b.s.score : 101));
+  const scored = points.map((p) => ({ p, s: t.subs.find((x) => x.name === p), n: c.grammar.filter((g) => g.point === p).length })).sort((a, b) => (levelsFor(lang)[0] === 'A1' ? 0 : (a.s ? a.s.score : 101) - (b.s ? b.s.score : 101)));
   const gen = async (point) => {
     setBusy(point); setErr('');
     try {
@@ -290,7 +307,7 @@ function status(st, id) {
 
 function Bank({ lang, st, start }) {
   const c = content(lang);
-  const [lvl, setLvl] = useState('C1');
+  const [lvl, setLvl] = useState(levelsFor(lang)[0] === 'A1' ? '' : 'C1');
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(null);
@@ -303,7 +320,7 @@ function Bank({ lang, st, start }) {
     <>
       <div class="chips">
         <button class={!lvl ? 'on' : ''} onClick={() => setLvl('')}>Todos</button>
-        {LEVELS.map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
+        {levelsFor(lang).map((L) => <button class={lvl === L ? 'on' : ''} onClick={() => setLvl(L)}>{L}</button>)}
       </div>
       <div class="chips">
         <button class={!cat ? 'on' : ''} onClick={() => setCat('')}>Todas</button>
@@ -467,7 +484,8 @@ function GenTask({ lang, sec, lvl, start }) {
   const go = async (task, name) => {
     setBusy(task); setErr('');
     try {
-      const L = lvl && lvl !== 'B1' ? lvl : 'C1';
+      const secB = tree(getState().attempts, lang).branches.find((b) => b.id === sec.id);
+      const L = lvl || (lang === 'en' || lang === 'fr' ? (lvl && lvl !== 'B1' ? lvl : 'C1') : targetLevels(secB)[1]);
       const x = await genTask(lang, task, L);
       const fix = (q) => (q || []).filter((y) => y.opts && y.opts[y.a] != null);
       const base = { id: 'g' + uid(), lvl: L };
@@ -486,6 +504,10 @@ function GenTask({ lang, sec, lvl, start }) {
         interview: { ...base, title: x.title, questions: (x.questions || []).slice(0, 4) },
         co_long: { ...base, title: x.title, text: x.text, qs: fix(x.qs), plays: 2, dialog: (x.text || '').trim().startsWith('—') },
         co_court: { ...base, title: x.title, text: x.text, qs: fix(x.qs), plays: 1 },
+        it_ascolto: { ...base, title: x.title, text: x.text, dialog: !!x.dialog, qs: fix(x.qs), plays: 2 },
+        it_lettura: { ...base, title: x.title, text: x.text, qs: fix(x.qs) },
+        it_scrittura: { ...base, type: x.type, prompt: x.task, min: x.min || 40, max: x.max || 150 },
+        it_parlato: { ...base, q: x.q },
         ce: { ...base, title: x.title, text: x.text, qs: fix(x.qs) },
         synth: { ...base, theme: x.theme, docs: x.docs, prompt: x.prompt, part: 'synth', min: 220, max: 240 },
         essai: { ...base, theme: x.theme, docs: x.docs, prompt: x.prompt, part: 'essai', min: 250, max: 400 },
@@ -509,3 +531,47 @@ function GenTask({ lang, sec, lvl, start }) {
     </div>
   );
 }
+
+// Vocabulario por temas: cada tema es un módulo con su progreso
+function Topics({ lang, st, start }) {
+  const c = content(lang);
+  const t = tree(st.attempts, lang).branches.find((b) => b.id === 'vocab');
+  const ORDER = levelsFor(lang).concat(LEVELS);
+  const topics = [...new Set(c.vocab.map((v) => v.topic))].map((name) => {
+    const list = c.vocab.filter((v) => v.topic === name);
+    const lv = list.map((v) => v.lvl).sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))[0];
+    const seen = list.filter((v) => st.srs[v.id]).length;
+    const known = list.filter((v) => st.srs[v.id] && st.srs[v.id].ivl >= 21).length;
+    return { name, list, lv, seen, known };
+  }).sort((a, b) => ORDER.indexOf(a.lv) - ORDER.indexOf(b.lv));
+  return (
+    <div class="panel">
+      {topics.map((x) => (
+        <button class="prow" style={{ gridTemplateColumns: '1fr 74px 52px' }} onClick={() => start([{ kind: 'vocab', title: x.name, items: [...x.list.filter((v) => !st.srs[v.id]), ...shuffle(x.list.filter((v) => st.srs[v.id]))].slice(0, 12), pool: c.vocab }], 'Vocabulario')}>
+          <span><b>{x.name}</b><br /><small class="hint" style={{ margin: 0 }}>{x.lv} · {x.list.length} palabras</small></span>
+          <span class="pbar"><span style={{ width: (100 * x.seen) / x.list.length + '%', background: 'var(--acc2)' }} /></span>
+          <span class="pv" style={{ fontSize: '13px' }}>{x.seen}/{x.list.length}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Tabla del alfabeto árabe: toca una letra para oírla
+function AlphabetTable() {
+  return (
+    <>
+      {LETTER_GROUPS.map(([g, list]) => (
+        <div class="card">
+          <h3 style={{ marginTop: 0 }}>{g.split(' · ')[0]}</h3>
+          <div class="ar-table">
+            {list.map(([c, name, tr]) => (
+              <button onClick={() => speakAr(c === 'ا' ? 'آ' : c + '\u064E')}><b dir="rtl">{c}</b><small>{name} · {tr}</small></button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+const speakAr = (t) => import('../speech.js').then((m) => m.speak(t, 'ar', { rate: 0.8 })).catch(() => {});

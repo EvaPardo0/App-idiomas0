@@ -1,6 +1,11 @@
 // Motor de notas: cada intento 0-100 → nota por subrama → nota por rama → nota global y nivel CEFR.
 export const BRANCHES = []; // (las habilidades dependen del idioma: ver exams.js)
 export const LEVELS = ['B1', 'B2', 'C1', 'C2'];
+export const ALL_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+// Idiomas que empiezas desde cero: niveles de A1 a B2; los de repaso (inglés, francés): B1–C2
+const BEGIN = ['it', 'de', 'ar'];
+export const isBeginner = (lang) => BEGIN.includes(lang);
+export const levelsFor = (lang) => (isBeginner(lang) ? ['A1', 'A2', 'B1', 'B2'] : LEVELS);
 
 const ALPHA = 0.3;
 export function ewma(list) {
@@ -23,15 +28,15 @@ export function phonemeGroup(ph) {
 import { branchesFor } from './exams.js';
 
 // La nota ES el nivel. Escala común a todos los idiomas:
-//   < 50 A2 · 50–64 B1 · 65–79 B2 · 80–92 C1 · 93–100 C2
+//   < 35 A1 · 35–49 A2 · 50–64 B1 · 65–79 B2 · 80–92 C1 · 93–100 C2
 // Vocabulario, gramática, comprensión y escritura: estimación adaptativa (tipo Elo).
 //   Cada ejercicio tiene dificultad según su nivel; acertar uno difícil sube mucho,
 //   fallar uno fácil baja mucho. Así aprobar ejercicios B1 nunca da un C2.
 // Pronunciación y fluidez: la calidad medida del audio (0-100) ya es absoluta.
 // ---------------------------------------------------------------------------
-export const BANDS = [['A2', 0], ['B1', 50], ['B2', 65], ['C1', 80], ['C2', 93]];
+export const BANDS = [['A1', 0], ['A2', 35], ['B1', 50], ['B2', 65], ['C1', 80], ['C2', 93]];
 // Dificultad calibrada para que acertar ~80% de los ejercicios de un nivel te sitúe en el centro de esa banda
-const DIFF = { B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
+const DIFF = { A1: 28, A2: 42.5, B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
 const ELO = new Set(['vocab', 'gram', 'list', 'write', 'read', 'speak']);
 
 export function bandOf(score) {
@@ -47,7 +52,7 @@ export function bandOf(score) {
 export function ability(list) {
   const rated = list.filter((a) => DIFF[a.level] || a.abs);
   if (!rated.length) return ewma(list);
-  let th = 68, n = 0;
+  let th = rated[0] && isBeginner(rated[0].lang) ? 30 : 68, n = 0;
   for (const a of rated) {
     // Tareas puntuadas con rúbrica oficial (redacción, entrevista…): su nota ya está en la escala; acercamos la estimación a ella
     if (a.abs || !DIFF[a.level]) { th = th + (n === 0 ? 1 : 0.45) * (a.score - th); n++; continue; }
@@ -79,7 +84,7 @@ export function tree(attempts, lang, until = Infinity) {
     for (const a of det) (detMap[a.sub] = detMap[a.sub] || []).push(a);
     const details = Object.entries(detMap).map(([name, l]) => ({ name, score: ewma(l), n: l.length, last: l[l.length - 1].score, group: a2group(b.id, name) }));
     // acierto medio por nivel de ejercicio (informativo)
-    const per = LEVELS.map((L) => { const l = head.filter((a) => a.level === L); return { L, raw: l.length, score: l.length ? l.reduce((t, a) => t + a.score, 0) / l.length : null }; });
+    const per = levelsFor(lang).map((L) => { const l = head.filter((a) => a.level === L); return { L, raw: l.length, score: l.length ? l.reduce((t, a) => t + a.score, 0) / l.length : null }; });
     const level = { ...bandOf(score), per };
     return { ...b, lang, score, n: head.length, subs: subs.sort((x, y) => x.score - y.score), details: details.sort((x, y) => x.score - y.score), level };
   });

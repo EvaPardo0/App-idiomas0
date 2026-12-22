@@ -126,6 +126,10 @@ function azureError(m) {
   return 'Error de Azure: ' + m;
 }
 
+// Escala exigente: Azure da 85–90 a cualquier pronunciación «entendible». Aquí solo un sonido casi nativo
+// se acerca a 100: 95 → 85 · 90 → 70 · 85 → 57 · 80 → 45 · 70 → 24 (se aplica a cada fonema)
+export const strict = (x) => (x == null ? null : 100 * Math.pow(Math.max(0, Math.min(1, (x - 50) / 50)), 1.6));
+
 function merge(segs, reference, secs, wav) {
   const words = [];
   let wAcc = 0, wFlu = 0, wPros = 0, nPros = 0, wN = 0;
@@ -154,7 +158,12 @@ function merge(segs, reference, secs, wav) {
   }
   const text = segs.map((s) => s.DisplayText).join(' ').trim();
   if (!segs.length) return { empty: true, words: [], text: '', secs, wav };
-  const acc = wAcc / wN, flu = wFlu / wN, pros = nPros ? wPros / nPros : null;
+  const rawAcc = wAcc / wN, flu = wFlu / wN, pros = nPros ? wPros / nPros : null;
+  // precisión exigente: media de cada fonema en escala estricta (un solo sonido mal pesa)
+  // cada palabra y cada fonema pasan a la escala exigente (lo que ves en colores y en el laboratorio de fonemas)
+  for (const w of words) { w.raw = w.acc; w.acc = Math.round(strict(w.acc)); for (const p of w.phonemes) { p.raw = p.acc; p.acc = Math.round(strict(p.acc)); } }
+  const phs = words.filter((w) => w.err !== 'Omission').flatMap((w) => (w.phonemes.length ? w.phonemes.map((p) => p.acc) : [w.acc]));
+  const acc = phs.length ? phs.reduce((t, x) => t + x, 0) / phs.length : strict(rawAcc);
   let comp = 100;
   if (reference) {
     const refN = reference.split(/\s+/).filter(Boolean).length;
@@ -162,11 +171,11 @@ function merge(segs, reference, secs, wav) {
     comp = Math.min(100, (100 * ok) / Math.max(1, refN));
   }
   // Nota global de pronunciación (misma filosofía que la PronScore de Azure)
-  const parts = [[acc, 0.5], [flu, 0.2], [comp, 0.2]];
+  const parts = [[acc, 0.6], [flu, 0.15], [comp, 0.15]];
   if (pros != null) parts.push([pros, 0.1]);
   const tw = parts.reduce((t, p) => t + p[1], 0);
   const pron = parts.reduce((t, p) => t + p[0] * p[1], 0) / tw;
-  return { words, text, acc, flu, comp, pros, pron, secs, wav };
+  return { words, text, acc, rawAcc, flu, comp, pros, pron, secs, wav };
 }
 
 // ---------- Voz nativa ----------

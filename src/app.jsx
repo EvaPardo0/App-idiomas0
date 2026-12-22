@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'preact/hooks';
 import { applyTheme } from './themes.js';
+import { initBack } from './back.js';
 import { useStore, setSettings } from './store.js';
 import { Run } from './views/run.jsx';
 import { Practice } from './views/practice.jsx';
@@ -14,6 +15,8 @@ export function App() {
   const [view, setView] = useState('home');
   const [run, setRun] = useState(null); // {blocks, diag, title}
   useEffect(() => applyTheme(lang), [lang]);
+  // Atrás del móvil: desde Perfil/Ajustes vuelve a Idioma; desde Idioma sale de la app
+  initBack(() => { if (view !== 'home' && view !== 'practice') { setView('home'); return true; } return false; });
 
   const go = (v) => {
     if (v === 'session') setRun({ blocks: buildSession(lang, st.settings.minutes), title: 'Sesión de hoy' });

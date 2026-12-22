@@ -9,6 +9,7 @@ import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
 import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
 import { Branch, LangHeader, RingTiles } from './home.jsx';
 import { prevTree } from '../progress.js';
+import { useBack } from '../back.js';
 import { Theory } from '../theory.jsx';
 
 const MODS = [
@@ -51,6 +52,7 @@ function PracticeReady({ lang, start, go }) {
   const [tab, setTab] = useState('mods');
   const [chooser, setChooser] = useState(null);
   const byLvl = (l) => (lvl ? l.filter((x) => x.lvl === lvl) : l);
+  useBack(!!chooser || tab !== 'mods', () => (chooser ? setChooser(null) : setTab('mods')));
 
   const run = (kind) => {
     const src = { conv: CONV[lang], write: WRITE[lang], err: errorCards(lang, 15), shadow: c.pron, vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];

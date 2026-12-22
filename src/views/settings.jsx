@@ -1,11 +1,12 @@
 import { useState } from 'preact/hooks';
 import { useStore, setSettings, exportData, importData, resetAll } from '../store.js';
-import { Card, Err } from '../ui.jsx';
+import { Card, Err, Sheet } from '../ui.jsx';
 import { speak } from '../speech.js';
 
 const REGIONS = ['westeurope', 'northeurope', 'francecentral', 'eastus', 'westus2', 'uksouth', 'swedencentral'];
 
 export function Settings() {
+  const [askReset, setAskReset] = useState(false);
   const st = useStore();
   const s = st.settings;
   const [msg, setMsg] = useState('');
@@ -90,7 +91,8 @@ export function Settings() {
               try { importData(await e.target.files[0].text()); setMsg('Copia importada.'); } catch (x) { setErr(x.message); }
             }} />
           </label>
-          <button class="btn ghost sm" onClick={() => confirm('¿Borrar todas tus notas y tarjetas? No se puede deshacer.') && resetAll()}>Borrar todo</button>
+          <button class="btn ghost sm" onClick={() => setAskReset(true)}>Borrar todo</button>
+          {askReset && <Sheet title="¿Borrar todo?" text="Se borran todas tus notas y tarjetas. No se puede deshacer." ok="Borrar" cancel="Cancelar" danger onOk={() => { setAskReset(false); resetAll(); }} onCancel={() => setAskReset(false)} />}
         </div>
       </Card>
       <div class="hint center">Versión {__BUILD__}</div>

@@ -3,7 +3,8 @@ import { useMemo, useState } from 'preact/hooks';
 import { Block } from '../exercises.jsx';
 import { useStore, update } from '../store.js';
 import { tree, BRANCHES, fmt, scoreColor } from '../scoring.js';
-import { Big, Bar, Delta, Card, Level } from '../ui.jsx';
+import { Big, Bar, Delta, Card, Level, Sheet } from '../ui.jsx';
+import { useBack } from '../back.js';
 import { snapshot } from './home.jsx';
 import { stats } from '../game.js';
 import { sfx } from '../sound.js';
@@ -19,6 +20,8 @@ export function Run({ lang, blocks, diag, title, onExit, minutes }) {
   const [bi, setBi] = useState(0);
   const [res, setRes] = useState([]);
   const done = bi >= blocks.length;
+  const [ask, setAsk] = useState(false);
+  useBack(true, () => (done ? onExit() : setAsk((a) => !a)));
 
   const onDone = (scores) => {
     setRes((r) => [...r, { title: blocks[bi].title, kind: blocks[bi].kind, scores }]);
@@ -34,7 +37,8 @@ export function Run({ lang, blocks, diag, title, onExit, minutes }) {
     return (
       <div>
         <div class="run-h">
-          <button class="btn ghost sm" onClick={() => { if (confirm('¿Salir? Lo que has hecho ya está puntuado.')) onExit(); }}>✕</button>
+          <button class="btn ghost sm" onClick={() => setAsk(true)}>✕</button>
+          {ask && <Sheet title="¿Salir de la práctica?" text="Lo que ya has hecho está puntuado y guardado." ok="Salir" cancel="Seguir" onOk={onExit} onCancel={() => setAsk(false)} />}
           <span>{title} · bloque {bi + 1}/{blocks.length}{minutes ? <Clock left={minutes * 60 - (now - t0) / 1000} /> : null}</span>
           {bi < blocks.length - 1 && <button class="btn ghost sm" onClick={() => onDone([])}>Saltar bloque</button>}
         </div>

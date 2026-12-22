@@ -186,3 +186,19 @@ export function SRing({ v, size = 58, stroke = 7, color = 'var(--acc2)', track =
     </div>
   );
 }
+
+// Hoja de confirmación propia (en lugar del aviso del navegador)
+export function Sheet({ title, text, ok, cancel = 'Seguir', danger, onOk, onCancel }) {
+  return (
+    <div class="sheet-bg" onClick={onCancel}>
+      <div class="sheet" onClick={(e) => e.stopPropagation()}>
+        <div class="sheet-t">{title}</div>
+        {text && <div class="sheet-x">{text}</div>}
+        <div class="sheet-b">
+          <button class="btn" onClick={onCancel}>{cancel}</button>
+          <button class={'btn primary' + (danger ? ' danger' : '')} onClick={onOk}>{ok}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

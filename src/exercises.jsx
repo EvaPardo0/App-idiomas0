@@ -20,6 +20,9 @@ const Next = ({ onClick, label = 'Siguiente' }) => (
 
 // ---------------- Vocabulario ----------------
 // Quita el término de su frase de ejemplo (para ejercicios de contexto)
+// término sin «to/the/a/un/le…» delante, para encajar en el hueco de la frase
+const bare = (t) => t.replace(/^(to |a |an |the |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, '').split(' / ')[0].trim();
+
 function blankOut(card) {
   const core = card.t.replace(/^(to |a |an |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, '').split(' / ')[0].trim();
   const words = core.split(' ');
@@ -82,7 +85,7 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
           <div class="q">{cloze}</div>
           <div class="opts">
             {opts.map((o) => (
-              <button class="opt" onClick={() => finish(o.id === card.id ? 100 : 0, 'contexto')}>{o.t}</button>
+              <button class="opt" onClick={() => finish(o.id === card.id ? 100 : 0, 'contexto')}>{bare(o.t)}</button>
             ))}
             <button class="btn ghost sm" onClick={() => finish(0, 'no lo sé')}>No lo sé</button>
           </div>

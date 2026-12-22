@@ -84,7 +84,7 @@ export const EN_GRAMMAR = {
     ['B2', 'fix', "I have many informations about it.", ['I have a lot of information about it.', 'I have much information about it.'], '«Information» es incontable: sin plural.'],
     ['C1', 'mc', "___ of the two options is acceptable.", ['Neither', 'None', 'No', 'Nor'], 0, 'Entre dos: «neither». Entre más: «none».'],
     ['C1', 'mc', "Very ___ people know about it, so keep it secret.", ['little', 'few', 'a few', 'less'], 1, '«Few» = pocos (sentido negativo). «A few» = algunos.'],
-    ['C2', 'mc', "___ the rich get richer.", ['—', 'The', 'A', 'Some'], 1, '«The + adjetivo» para grupos de personas.'],
+    ['C2', 'mc', "___ rich get richer and ___ poor get poorer.", ['— / —', 'the / the', 'a / a', 'some / some'], 1, '«The + adjetivo» para grupos de personas: the rich, the poor, the elderly.'],
   ],
   'Preposiciones dependientes': [
     ['B2', 'mc', "She's very good ___ languages.", ['in', 'at', 'on', 'for'], 1, '«Good at».'],

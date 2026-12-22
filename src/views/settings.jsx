@@ -1,12 +1,14 @@
 import { useState } from 'preact/hooks';
-import { useStore, setSettings, exportData, importData, resetAll } from '../store.js';
+import { useStore, setSettings, exportData, importData, resetAll, backupInfo, restoreBackup } from '../store.js';
 import { Card, Err, Sheet } from '../ui.jsx';
 import { speak } from '../speech.js';
 
 const REGIONS = ['westeurope', 'northeurope', 'francecentral', 'eastus', 'westus2', 'uksouth', 'swedencentral'];
 
 export function Settings() {
-  const [askReset, setAskReset] = useState(false);
+  const [askReset, setAskReset] = useState(0);
+  const [pending, setPending] = useState(null);
+  const [askRestore, setAskRestore] = useState(false);
   const st = useStore();
   const s = st.settings;
   const [msg, setMsg] = useState('');
@@ -88,11 +90,17 @@ export function Settings() {
           <label class="btn sm">
             Importar copia
             <input type="file" accept="application/json" style={{ display: 'none' }} onChange={async (e) => {
-              try { importData(await e.target.files[0].text()); setMsg('Copia importada.'); } catch (x) { setErr(x.message); }
+              const f = e.target.files[0]; e.target.value = '';
+              if (f) setPending(await f.text());
             }} />
           </label>
-          <button class="btn ghost sm" onClick={() => setAskReset(true)}>Borrar todo</button>
-          {askReset && <Sheet title="¿Borrar todo?" text="Se borran todas tus notas y tarjetas. No se puede deshacer." ok="Borrar" cancel="Cancelar" danger onOk={() => { setAskReset(false); resetAll(); }} onCancel={() => setAskReset(false)} />}
+          <button class="btn ghost sm" onClick={() => setAskReset(1)}>Borrar todo</button>
+          {backupInfo() && <button class="btn ghost sm" onClick={() => setAskRestore(true)}>Recuperar copia anterior</button>}
+          {askReset === 1 && <Sheet title="¿Borrar todos tus datos?" text="Se borran tus notas, niveles, tarjetas, errores y racha de todos los idiomas." ok="Sí, continuar" cancel="Cancelar" danger onOk={() => setAskReset(2)} onCancel={() => setAskReset(0)} />}
+          {askReset === 2 && <Sheet title="¿Estás segura?" text={`Vas a perder ${st.attempts.length} ejercicios hechos. Las claves de Azure y Gemini se mantienen.`} ok="Sí, estoy segura" cancel="No, mejor no" danger onOk={() => setAskReset(3)} onCancel={() => setAskReset(0)} />}
+          {askReset === 3 && <Sheet title="Última confirmación" text="Escribe BORRAR para confirmar." typeWord="BORRAR" ok="Borrar todo" cancel="Cancelar" danger onOk={() => { setAskReset(0); resetAll(); setMsg('Datos borrados. Puedes recuperarlos con «Recuperar copia anterior».'); }} onCancel={() => setAskReset(0)} />}
+          {pending && <Sheet title="¿Importar esta copia?" text="Sustituirá todos tus datos actuales. Antes se guarda una copia de lo que tienes ahora." ok="Importar" cancel="Cancelar" danger onOk={() => { try { importData(pending); setMsg('Copia importada.'); } catch (x) { setErr(x.message); } setPending(null); }} onCancel={() => setPending(null)} />}
+          {askRestore && <Sheet title="¿Recuperar la copia anterior?" text={`Copia del ${new Date(backupInfo().at).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} con ${backupInfo().n} ejercicios. Lo que tienes ahora queda guardado como copia.`} ok="Recuperar" cancel="Cancelar" onOk={() => { restoreBackup(); setAskRestore(false); setMsg('Copia recuperada.'); }} onCancel={() => setAskRestore(false)} />}
         </div>
       </Card>
       <div class="hint center">Versión {__BUILD__}</div>

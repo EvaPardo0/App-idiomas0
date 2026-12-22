@@ -6,7 +6,7 @@ import { dictItems, errorCards, buildMock, pickTask } from '../plan.js';
 import { EXAMS, SHORT, saveGenerated, taskItems } from '../exams.js';
 import { LEVELS, tree, scoreColor as scoreColorOf } from '../scoring.js';
 import { hasAI, genCards, genGrammar, genListening, genTask } from '../ai.js';
-import { Card, Err, Level, Listen, Bar } from '../ui.jsx';
+import { Card, Err, Level, Listen, Bar, Sheet } from '../ui.jsx';
 import { Branch, LangHeader, RingTiles } from './home.jsx';
 import { prevTree } from '../progress.js';
 import { useBack } from '../back.js';
@@ -160,6 +160,7 @@ function VocabManager({ lang, st, start }) {
   const c = content(lang);
   const [f, setF] = useState({ t: '', def: '', es: '', ex: '', lvl: 'C1', topic: 'Negocios' });
   const [gen, setGen] = useState({ topic: 'Negocios', lvl: 'C2', n: 10 });
+  const [del, setDel] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const topics = [...new Set(c.vocab.map((v) => v.topic))];
@@ -202,10 +203,11 @@ function VocabManager({ lang, st, start }) {
       <Card>
         <h3>Tus tarjetas ({mine.length})</h3>
         {mine.length > 0 && <button class="btn sm" onClick={() => start([{ kind: 'vocab', title: 'Mis tarjetas', items: shuffle(mine).slice(0, 20), pool: c.vocab }], 'Práctica')}>Practicar las mías</button>}
+        {del && <Sheet title={`¿Borrar «${del.t}»?`} text="Se quita de tus palabras." ok="Borrar" cancel="Cancelar" danger onOk={() => { update((s) => ({ custom: { ...s.custom, [lang]: s.custom[lang].filter((x) => x.id !== del.id) } })); setDel(null); }} onCancel={() => setDel(null)} />}
         {mine.slice().reverse().map((v) => (
           <div class="vrow">
             <div><b>{v.t}</b> <Level name={v.lvl} /> <span class="hint">{v.topic}</span><div class="hint">{v.def}</div></div>
-            <button class="btn ghost sm" onClick={() => update((s) => ({ custom: { ...s.custom, [lang]: s.custom[lang].filter((x) => x.id !== v.id) } }))}>Borrar</button>
+            <button class="btn ghost sm" onClick={() => setDel(v)}>Borrar</button>
           </div>
         ))}
       </Card>

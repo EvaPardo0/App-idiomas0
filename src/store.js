@@ -98,13 +98,24 @@ export function exportData() {
   const s = { ...state, settings: { ...state.settings, azureKey: '', anthropicKey: '', geminiKey: '' } };
   return JSON.stringify(s, null, 1);
 }
+// Copia de seguridad automática antes de borrar o importar
+const BK = 'idiomas-backup';
+function backup() { try { localStorage.setItem(BK, JSON.stringify({ at: Date.now(), data: state })); } catch {} }
+export function backupInfo() { try { const b = JSON.parse(localStorage.getItem(BK)); return b && b.at ? { at: b.at, n: (b.data.attempts || []).length } : null; } catch { return null; } }
+export function restoreBackup() {
+  const b = JSON.parse(localStorage.getItem(BK));
+  const cur = state; backup.call(null); // guarda lo actual por si acaso
+  update({ ...empty(), ...b.data, settings: { ...b.data.settings, azureKey: cur.settings.azureKey, geminiKey: cur.settings.geminiKey, anthropicKey: cur.settings.anthropicKey } });
+}
 export function importData(text) {
   const d = JSON.parse(text);
   if (!d.attempts) throw new Error('Archivo no válido');
+  backup();
   const keep = { azureKey: state.settings.azureKey, anthropicKey: state.settings.anthropicKey, geminiKey: state.settings.geminiKey };
   update({ ...empty(), ...d, settings: { ...empty().settings, ...d.settings, ...keep } });
 }
 export function resetAll() {
+  backup();
   const keep = state.settings;
   state = empty();
   update({ settings: keep });

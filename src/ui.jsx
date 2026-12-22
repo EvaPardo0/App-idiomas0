@@ -188,15 +188,18 @@ export function SRing({ v, size = 58, stroke = 7, color = 'var(--acc2)', track =
 }
 
 // Hoja de confirmación propia (en lugar del aviso del navegador)
-export function Sheet({ title, text, ok, cancel = 'Seguir', danger, onOk, onCancel }) {
+export function Sheet({ title, text, ok, cancel = 'Seguir', danger, onOk, onCancel, typeWord }) {
+  const [typed, setTyped] = useState('');
+  const ready = !typeWord || typed.trim().toUpperCase() === typeWord;
   return (
     <div class="sheet-bg" onClick={onCancel}>
       <div class="sheet" onClick={(e) => e.stopPropagation()}>
         <div class="sheet-t">{title}</div>
         {text && <div class="sheet-x">{text}</div>}
+        {typeWord && <input class="inp" placeholder={`Escribe ${typeWord}`} value={typed} onInput={(e) => setTyped(e.target.value)} autocapitalize="characters" />}
         <div class="sheet-b">
           <button class="btn" onClick={onCancel}>{cancel}</button>
-          <button class={'btn primary' + (danger ? ' danger' : '')} onClick={onOk}>{ok}</button>
+          <button class={'btn primary' + (danger ? ' danger' : '')} disabled={!ready} onClick={onOk}>{ok}</button>
         </div>
       </div>
     </div>

@@ -12,8 +12,8 @@ import { getState } from './store.js';
 
 const BASE = { en: EN, fr: FR };
 export const PHONEMES = { en: PH_EN, fr: PH_FR };
-export const LANG_NAME = { en: 'Inglés', fr: 'Francés', it: 'Italiano', ar: 'Árabe' };
-export const LANGS = ['en', 'fr', 'it', 'ar'];
+export const LANG_NAME = { en: 'Inglés', fr: 'Francés', it: 'Italiano', de: 'Alemán', ar: 'Árabe' };
+export const LANGS = ['en', 'fr', 'it', 'de', 'ar'];
 export const READY = ['en', 'fr'];
 
 export function content(lang) {

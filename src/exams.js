@@ -31,6 +31,15 @@ export const EXAMS = {
       { id: 'speak', name: 'Parlato', tasks: [] },
     ],
   },
+  de: {
+    name: 'Goethe C2',
+    sections: [
+      { id: 'list', name: 'Hören', tasks: [] },
+      { id: 'read', name: 'Lesen', tasks: [] },
+      { id: 'write', name: 'Schreiben', tasks: [] },
+      { id: 'speak', name: 'Sprechen', tasks: [] },
+    ],
+  },
   ar: {
     name: 'Secciones',
     sections: [

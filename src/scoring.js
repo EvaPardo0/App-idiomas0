@@ -54,7 +54,8 @@ export function ability(list) {
     const w = a.kind === 'diag' ? 1.6 : 1; // el diagnóstico pesa más al principio
     const o = Math.min(a.score, 95) / 100;
     const p = 1 / (1 + Math.exp(-(th - DIFF[a.level]) / 4));
-    const K = Math.max(2.5, 16 / Math.sqrt(n + 1)) * w;
+    // un ejercicio muy por debajo de tu nivel informa poco: pesa la mitad (un fallo tonto no te hunde)
+    const K = Math.max(2.5, 16 / Math.sqrt(n + 1)) * w * (DIFF[a.level] < th - 12 ? 0.5 : 1);
     th = Math.max(20, Math.min(100, th + K * (o - p)));
     n++;
   }

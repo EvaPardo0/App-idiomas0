@@ -1,6 +1,6 @@
 // Práctica libre por módulo + gestión de vocabulario propio + registro de errores.
 import { useState } from 'preact/hooks';
-import { useStore, update, uid } from '../store.js';
+import { useStore, update, uid, getState } from '../store.js';
 import { content, pick, shuffle, PAIRS, PHONEMES, CONV, WRITE, READY } from '../util.js';
 import { dictItems, errorCards, buildMock, pickTask } from '../plan.js';
 import { EXAMS, SHORT, saveGenerated, taskItems } from '../exams.js';
@@ -57,7 +57,13 @@ function PracticeReady({ lang, start, go }) {
   const run = (kind) => {
     const src = { conv: CONV[lang], write: WRITE[lang], err: errorCards(lang, 15), shadow: c.pron, vocab: c.vocab, gram: c.grammar, pron: c.pron, list: c.listening, dict: dictItems(lang), flu: c.fluency, pair: PAIRS[lang] }[kind];
     const n = { conv: 1, write: 1, err: 15, shadow: 5, vocab: 15, gram: 8, pron: 5, list: 2, dict: 5, flu: 1, pair: 3 }[kind];
-    const pool = kind === 'err' ? src : byLvl(src);
+    let pool = kind === 'err' ? src : byLvl(src);
+    // Sin filtro de nivel: ejercicios de tu nivel o por encima (los fáciles no te suben la nota)
+    if (!lvl && (kind === 'gram' || kind === 'list' || kind === 'pron')) {
+      const sc = tree(getState().attempts, lang).branches.find((b) => b.id === (kind === 'list' ? 'list' : kind))?.score;
+      const D = { B1: 51.5, B2: 66.5, C1: 80.5, C2: 89.5 };
+      if (sc != null) { const hard = pool.filter((x) => (D[x.lvl] || 0) >= sc - 10); if (hard.length >= n * 2) pool = hard; }
+    }
     const items = kind === 'conv' || kind === 'write' ? null : pick(pool, n);
     if (!items) return setChooser(kind);
     start([{ kind, title: MODS.find((m) => m[0] === kind)[1], items, pool: c.vocab }], 'Práctica');
@@ -102,7 +108,7 @@ function PracticeReady({ lang, start, go }) {
     ],
     gram: [
       ['Teoría y ejercicios', 'por categoría', () => setTab('gram'), (b) => (b.subs.length ? { label: `más floja: ${b.subs[0].name}` } : null)],
-      ['Mezcla rápida', '8 ejercicios', () => run('gram'), (b) => ({ score: b.score })],
+      ['Mezcla rápida', 'a tu nivel', () => run('gram'), (b) => ({ score: b.score })],
     ],
     pron: [
       ['Leer frases', '', () => run('pron'), ['Lectura']],

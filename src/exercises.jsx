@@ -69,6 +69,13 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
     // Solo penaliza la lentitud al escribir la palabra (en opciones necesitas leer con calma)
     const slow = score === 100 && how === 'escrito' && secs > 25;
     if (slow) score = 90; // has tardado: lo sabes, pero no con soltura
+    // «No lo sé»: no puntúa (ni sube ni baja tu nota), pero la tarjeta vuelve pronto para aprenderla
+    if (how === 'no lo sé') {
+      review(card.id, 0);
+      setRes({ score: null, how, secs });
+      setStage('done');
+      return;
+    }
     addAttempts([{ lang, branch: 'vocab', sub: card.topic, level: card.lvl, score, kind: diag ? 'diag' : 'vocab', ref: card.id }]);
     review(card.id, score);
     if (score < 80) logError({ lang, branch: 'vocab', sub: card.topic, text: card.t, fix: card.def, why: card.es });
@@ -130,15 +137,15 @@ export function VocabItem({ lang, card, pool, diag, onNext }) {
       {stage === 'done' && (
         <div class="result">
           <div class="res-head">
-            <span class="res-n" style={{ color: scoreColor(res.score) }}>{res.score}%</span>
-            <span class="res-why">{res.slow ? `Correcto, pero lento (${res.secs.toFixed(0)} s). Escríbela en menos de 25 s para el 100%` : res.score === 100 ? `Correcto · ${res.secs.toFixed(1)} s` : res.score >= 60 && res.how === 'escrito' ? 'Casi: revisa la ortografía' : res.score >= 60 ? 'Aceptable' : 'Incorrecto'}</span>
+            <span class="res-n" style={{ color: res.score == null ? 'var(--acc2)' : scoreColor(res.score) }}>{res.score == null ? 'Nueva' : res.score + '%'}</span>
+            <span class="res-why">{res.score == null ? 'No cuenta para tu nota · te la volveré a preguntar pronto' : res.slow ? `Correcto, pero lento (${res.secs.toFixed(0)} s). Escríbela en menos de 25 s para el 100%` : res.score === 100 ? `Correcto · ${res.secs.toFixed(1)} s` : res.score >= 60 && res.how === 'escrito' ? 'Casi: revisa la ortografía' : res.score >= 60 ? 'Aceptable' : 'Incorrecto'}</span>
           </div>
           <div class="term sm">{card.t}</div>
           <div>{card.def}</div>
           <div class="hint">{card.es}</div>
           <div class="ex">{card.ex} <Listen text={card.ex} lang={lang} label="Frase" /></div>
           <a class="btn ghost sm" href={`https://youglish.com/pronounce/${encodeURIComponent(card.t.replace(/^(to |un |une |le |la |les |l’|l')/i, '').replace(/\s*\(.*?\)/g, ''))}/${lang === 'en' ? 'english/us' : 'french/fr'}`} target="_blank" rel="noopener">Nativos en vídeo</a>
-          <Next onClick={() => onNext({ score: res.score, label: card.t })} />
+          <Next onClick={() => onNext(res.score == null ? { score: null, skip: true } : { score: res.score, label: card.t })} />
         </div>
       )}
     </Card>

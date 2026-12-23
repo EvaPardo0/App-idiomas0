@@ -255,3 +255,25 @@ export function genTask(lang, task, level) {
     { max: 3500 }
   );
 }
+
+// Entonación y ritmo a partir del audio (Gemini escucha la grabación). Azure solo la mide en inglés.
+export const canHearAudio = () => S().provider !== 'anthropic' && !!S().geminiKey;
+export async function rateIntonation(lang, text, wav) {
+  const s = S();
+  const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(wav); });
+  const model = s.geminiFast || s.geminiModel || 'gemini-3.5-flash-lite';
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': s.geminiKey.trim() },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: `Eres un fonetista exigente de ${LANG[lang]}. Evalúas SOLO la entonación y el ritmo (melodía de la frase, acentos de palabra y de frase, enlace entre palabras, pausas) de una hablante hispanohablante, comparándolos con un nativo. No evalúes los sonidos individuales. Sé estricta: 90+ solo si suena nativo. Responde SOLO JSON: {"score": 0-100, "tip": "un consejo concreto en español, máx. 20 palabras"}` }] },
+      contents: [{ role: 'user', parts: [{ text: `Frase leída: «${text}»` }, { inline_data: { mime_type: 'audio/wav', data: b64 } }] }],
+      generationConfig: { maxOutputTokens: 400, temperature: 0.2, responseMimeType: 'application/json' },
+    }),
+  });
+  if (!r.ok) throw new Error('Gemini ' + r.status);
+  const j = await r.json();
+  const t = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
+  const o = JSON.parse((t.match(/{[\s\S]*}/) || [t])[0]);
+  return { score: Math.max(0, Math.min(100, Number(o.score) || 0)), tip: o.tip || '' };
+}

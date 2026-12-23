@@ -5,7 +5,7 @@ import { addAttempts, logError } from './store.js';
 import { review, isMature } from './srs.js';
 import { getState } from './store.js';
 import { startAssessment, hasAzure, playBlob, speak } from './speech.js';
-import { hasAI, checkAnswer, evalSpeech, ipaFor, checkUsage, chatTurn, evalConversation, evalWriting } from './ai.js';
+import { hasAI, canHearAudio, rateIntonation, checkAnswer, evalSpeech, ipaFor, checkUsage, chatTurn, evalConversation, evalWriting } from './ai.js';
 import { matchScore, dictationScore, shuffle, norm, PHONEMES, FILLERS } from './util.js';
 import { Big, Bar, Listen, Card, Err, RecButton, Level, Progress } from './ui.jsx';
 import { fmt, scoreColor } from './scoring.js';
@@ -286,8 +286,9 @@ export function PronResult({ lang, r, reference }) {
       <Big value={r.pron} label="Pronunciación" />
       <Bar label="Precisión (fonemas)" value={r.acc} />
       <Bar label="Fluidez" value={r.flu} />
-      {reference && <Bar label="Completitud" value={r.comp} />}
       {r.pros != null && <Bar label="Entonación y ritmo" value={r.pros} />}
+      {r.prosTip && <div class="hint">{r.prosTip}</div>}
+      {reference && r.comp < 95 && <div class="hint" style={{ color: 'var(--r)' }}>Te has saltado alguna palabra ({Math.round(r.comp)}% de la frase).</div>}
       <div class="words">
         {r.words.map((w, i) => (
           <span class={'w' + (sel === i ? ' sel' : '') + (w.err === 'Omission' ? ' omit' : '')} style={{ color: w.err === 'Omission' ? 'var(--mute)' : scoreColor(w.acc), borderColor: scoreColor(w.acc) }} onClick={() => setSel(sel === i ? null : i)}>
@@ -364,6 +365,14 @@ export function PronItem({ lang, item, diag, onNext, shadow }) {
       let res = await c.stop();
       if (res.empty) { setErr('No se ha detectado voz. Acércate al micro y vuelve a intentarlo.'); setBusy(false); return; }
       if (lang !== 'en') res = { ...res, words: labelFrench(res.words, ipa.current) };
+      // Fuera del inglés Azure no mide la entonación: la escucha Gemini en tu grabación
+      if (res.pros == null && res.wav && canHearAudio()) {
+        try {
+          const it = await rateIntonation(lang, item.text, res.wav);
+          const pron = res.acc * 0.6 + res.flu * 0.15 + res.comp * 0.15 + it.score * 0.1;
+          res = { ...res, pros: it.score, prosTip: it.tip, pron };
+        } catch {}
+      }
       setR(res);
       sfx(res.pron >= 90 ? 'great' : res.pron >= 75 ? 'good' : 'bad');
       setTries((t) => t + 1);

@@ -3,7 +3,7 @@ import { getState, update } from './store.js';
 
 const S = () => getState().settings;
 export const hasAI = () => (S().provider === 'anthropic' ? !!S().anthropicKey : !!S().geminiKey);
-const LANG = { en: 'inglés americano', fr: 'francés de Francia', it: 'italiano', de: 'alemán de Alemania', ar: 'árabe estándar moderno' };
+const LANG = { en: 'inglés americano', fr: 'francés de Francia', it: 'italiano', de: 'alemán de Alemania', ar: 'árabe estándar moderno', zh: 'chino mandarín' };
 
 async function call(system, user, { fast = false, max = 1500, asJson = false } = {}) {
   const s = S();

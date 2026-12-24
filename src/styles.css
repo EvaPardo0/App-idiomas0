@@ -302,8 +302,8 @@ nav button { border-radius: 999px; font-weight: 500; }
 nav button.on { background: var(--hero); color: #fff; font-weight: 600; }
 .app { padding-bottom: 96px; }
 .hero { background: var(--hero); color: #fff; border-radius: 30px; padding: 16px 16px 18px; }
-.hero-langs { display: flex; justify-content: space-between; gap: 2px; background: var(--heroD); padding: 4px; border-radius: 999px; }
-.hero-langs button { flex: 1; border: 0; background: none; font: inherit; font-size: 12px; min-width: 0; font-weight: 600; color: var(--soft); padding: 8px 4px; border-radius: 999px; }
+.hero-langs { display: flex; justify-content: space-between; gap: 2px; overflow-x: auto; scrollbar-width: none; background: var(--heroD); padding: 4px; border-radius: 999px; }
+.hero-langs button { flex: 1 0 auto; border: 0; background: none; font: inherit; font-size: 12px; min-width: 0; padding-left: 9px; padding-right: 9px; font-weight: 600; color: var(--soft); padding: 8px 4px; border-radius: 999px; }
 .hero-langs button.on { background: #fff; color: var(--hero); font-weight: 700; }
 .hero-main { display: flex; align-items: center; gap: 18px; margin-top: 20px; cursor: pointer; }
 .hero-lvl { font-size: 44px; font-weight: 700; line-height: 1; }

@@ -3,8 +3,8 @@
 import * as sdk from 'microsoft-cognitiveservices-speech-sdk';
 import { getState } from './store.js';
 
-const LOCALE = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', ar: 'ar-SA' };
-const VOICES = { it: ['it-IT-ElsaNeural', 'it-IT-DiegoNeural'], de: ['de-DE-KatjaNeural', 'de-DE-ConradNeural'], ar: ['ar-SA-ZariyahNeural', 'ar-SA-HamedNeural'] };
+const LOCALE = { en: 'en-US', fr: 'fr-FR', it: 'it-IT', de: 'de-DE', ar: 'ar-SA', zh: 'zh-CN' };
+const VOICES = { it: ['it-IT-ElsaNeural', 'it-IT-DiegoNeural'], de: ['de-DE-KatjaNeural', 'de-DE-ConradNeural'], ar: ['ar-SA-ZariyahNeural', 'ar-SA-HamedNeural'], zh: ['zh-CN-XiaoxiaoNeural', 'zh-CN-YunxiNeural'] };
 
 export const hasAzure = () => {
   const s = getState().settings;

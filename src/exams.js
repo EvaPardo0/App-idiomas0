@@ -41,6 +41,15 @@ export const EXAMS = {
       { id: 'speak', name: 'Sprechen', tasks: [] },
     ],
   },
+  zh: {
+    name: 'HSK',
+    sections: [
+      { id: 'list', name: 'Comprensión auditiva', tasks: [] },
+      { id: 'read', name: 'Lectura', tasks: [] },
+      { id: 'write', name: 'Escritura', tasks: [] },
+      { id: 'speak', name: 'Expresión oral', tasks: [] },
+    ],
+  },
   ar: {
     name: 'Secciones',
     sections: [

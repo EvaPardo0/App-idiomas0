@@ -3,7 +3,7 @@ export const BRANCHES = []; // (las habilidades dependen del idioma: ver exams.j
 export const LEVELS = ['B1', 'B2', 'C1', 'C2'];
 export const ALL_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 // Idiomas que empiezas desde cero: niveles de A1 a B2; los de repaso (inglés, francés): B1–C2
-const BEGIN = ['it', 'de', 'ar'];
+const BEGIN = ['it', 'de', 'ar', 'zh'];
 export const isBeginner = (lang) => BEGIN.includes(lang);
 export const levelsFor = (lang) => (isBeginner(lang) ? ['A1', 'A2', 'B1', 'B2'] : LEVELS);
 
